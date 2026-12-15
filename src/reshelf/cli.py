@@ -1,10 +1,14 @@
 """Command-line interface. Keep this a thin layer over the core modules."""
 
+import socket
 import sys
+import threading
+import time
+import webbrowser
 from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
-from typing import Annotated
+from typing import Annotated, Any
 
 import typer
 from rich.console import Console
@@ -218,17 +222,10 @@ def serve(
     port: Annotated[int, typer.Option(help="Port to listen on (0 picks a free one).")] = 8765,
     journal: JournalOpt = None,
 ) -> None:
-    """Run the local HTTP API for GUIs. Needs the optional "api" extra."""
-    try:
-        import uvicorn
-
-        from reshelf.api import LOCAL_HOSTS, create_app
-    except ImportError:
-        err.print("[red]Error:[/red] The API needs extra packages: pip install 'reshelf\\[api]'")
-        raise typer.Exit(1) from None
-
-    allowed_hosts = LOCAL_HOSTS
-    if host not in LOCAL_HOSTS:
+    """Run the local HTTP API and GUI. Needs the optional "api" extra."""
+    uvicorn, create_app, local_hosts = _load_api()
+    allowed_hosts = local_hosts
+    if host not in local_hosts:
         # Reached by other machines, so their Host headers must be accepted too.
         allowed_hosts = ["*"]
         err.print(
@@ -238,6 +235,55 @@ def serve(
     uvicorn.run(
         create_app(_journal_path(journal), allowed_hosts=allowed_hosts), host=host, port=port
     )
+
+
+@app.command()
+def gui(
+    port: Annotated[int, typer.Option(help="Port to listen on (0 picks a free one).")] = 8765,
+    browser: Annotated[
+        bool, typer.Option("--browser/--no-browser", help="Open the GUI in your browser.")
+    ] = True,
+    journal: JournalOpt = None,
+) -> None:
+    """Open the reshelf GUI in your browser. Needs the optional "api" extra."""
+    uvicorn, create_app, _ = _load_api()
+    # Bind first, so a busy port is reported clearly and port 0 gives a real URL to open.
+    sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    try:
+        sock.bind(("127.0.0.1", port))
+    except OSError:
+        sock.close()
+        err.print(
+            f"[red]Error:[/red] Port {port} is already in use. If reshelf is already running, "
+            f"open http://127.0.0.1:{port}/ - otherwise pick another port with --port."
+        )
+        raise typer.Exit(1) from None
+    url = f"http://127.0.0.1:{sock.getsockname()[1]}/"
+
+    server = uvicorn.Server(uvicorn.Config(create_app(_journal_path(journal)), log_level="warning"))
+    if browser:
+        threading.Thread(target=_open_when_started, args=(server, url), daemon=True).start()
+    console.print(f"reshelf GUI: {url}  (press Ctrl+C to stop)")
+    server.run(sockets=[sock])
+
+
+def _open_when_started(server: Any, url: str, timeout: float = 15.0) -> None:
+    deadline = time.monotonic() + timeout
+    while not server.started and time.monotonic() < deadline:
+        time.sleep(0.05)
+    if server.started:
+        webbrowser.open(url)
+
+
+def _load_api() -> tuple[Any, Any, list[str]]:
+    try:
+        import uvicorn
+
+        from reshelf.api import LOCAL_HOSTS, create_app
+    except ImportError:
+        err.print("[red]Error:[/red] The API needs extra packages: pip install 'reshelf\\[api]'")
+        raise typer.Exit(1) from None
+    return uvicorn, create_app, LOCAL_HOSTS
 
 
 def _local_time(iso: str) -> str:

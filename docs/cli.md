@@ -13,7 +13,8 @@ Run `reshelf <command> --help` for the same information in your terminal.
 | [`undo`](#undo) | Reverse a run |
 | [`history`](#history) | List past runs |
 | [`presets`](#presets) | List target layouts |
-| [`serve`](#serve) | Run the local HTTP API for GUIs |
+| [`gui`](#gui) | Open the GUI in your browser |
+| [`serve`](#serve) | Run the local HTTP API and GUI |
 | [`version`](#version) | Show the version |
 
 ## Shared options
@@ -27,7 +28,7 @@ These options mean the same thing on every command that accepts them.
 | `--pattern`, `-p TEXT` | preview, apply | **Required.** How your files are named now. See [patterns](patterns.md). |
 | `--regex` | preview, apply | Treat `--pattern` as a regex with named groups. |
 | `--preset TEXT` | preview, apply | Target layout: `plex` (default), `jellyfin`, `kodi`. See [presets](presets.md). Case-insensitive. |
-| `--journal PATH` | apply, undo, history, serve | Journal database. Default `~/.reshelf/journal.db`. Also read from `RESHELF_JOURNAL`. |
+| `--journal PATH` | apply, undo, history, gui, serve | Journal database. Default `~/.reshelf/journal.db`. Also read from `RESHELF_JOURNAL`. |
 | `--yes`, `-y` | apply, undo | Skip the confirmation prompt. |
 
 ## preview
@@ -136,13 +137,28 @@ reshelf presets
 
 Lists the available presets with an example of each layout.
 
+## gui
+
+```bash
+reshelf gui [--port PORT] [--no-browser] [--journal PATH]
+```
+
+Starts the server on `127.0.0.1` and opens the GUI in your default browser. Needs the `api` extra (`uv tool install ".[api]"` or `pip install ".[api]"` from a checkout; see [installation](../README.md#installation)).
+
+| Option | Default | Description |
+|---|---|---|
+| `--port` | `8765` | Port to listen on. `0` picks a free one. |
+| `--browser` / `--no-browser` | browser | Whether to open the browser automatically. The URL is printed either way. |
+
+If the port is busy, it exits with code 1 and suggests opening the existing address (reshelf may already be running) or choosing another port. Stop it with Ctrl+C.
+
 ## serve
 
 ```bash
 reshelf serve [--host ADDRESS] [--port PORT] [--journal PATH]
 ```
 
-Starts the [HTTP API](api.md). Needs the `api` extra (`uv tool install ".[api]"` or `pip install ".[api]"` from a checkout; see [installation](../README.md#installation)).
+Starts the [HTTP API](api.md), and serves the GUI at `/`. Use this instead of `gui` when you don't want a browser opened, or want to choose the address. Needs the `api` extra (`uv tool install ".[api]"` or `pip install ".[api]"` from a checkout; see [installation](../README.md#installation)).
 
 | Option | Default | Description |
 |---|---|---|
@@ -161,7 +177,7 @@ reshelf version
 
 | Variable | Used by | Description |
 |---|---|---|
-| `RESHELF_JOURNAL` | apply, undo, history, serve | Journal database path; `--journal` takes precedence |
+| `RESHELF_JOURNAL` | apply, undo, history, gui, serve | Journal database path; `--journal` takes precedence |
 
 ## Console output on Windows
 

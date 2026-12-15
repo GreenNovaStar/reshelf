@@ -11,6 +11,7 @@ Python CLI that renames media libraries into Plex / Jellyfin / Kodi layouts from
   - `apply.py`: carry out a plan (link/copy/rename), write-ahead journaling
   - `undo.py`: reverse a run; never deletes what it can't prove it made
 - `cli.py`: thin Typer + Rich layer. `api.py`: thin FastAPI layer (optional `api` extra; imported lazily by `reshelf serve`). No business logic in either; both go through `plan_from_spec`, `apply_plan`, `undo_run`.
+- `web/`: React + TypeScript + Vite GUI. It calls the API through `web/src/api.ts`, which mirrors docs/api.md, and uses hash routing. It builds into `src/reshelf/web/`, which `api.py` serves at `/`.
 - `tests/`: pytest. Filesystem tests use `tmp_path`; never touch real media.
 - `docs/`: user docs (patterns, presets, modes-and-undo, cli, api) and `architecture.md` for contributors. The README is an overview that links to them. When behavior, a flag, an endpoint, or an exit code changes, update the matching doc in the same commit.
 
@@ -30,3 +31,5 @@ Python CLI that renames media libraries into Plex / Jellyfin / Kodi layouts from
 - Lint: `uv run ruff check .`
 - Test: `uv run pytest`
 - Run: `uv run reshelf --help`
+- GUI (`web/`, run from that folder): `npm install`, `npm run build` (type-check and build into `src/reshelf/web/`), `npm run format`, `npm run lint`, `npm test`. Use `npm run format:check` to check formatting without changing files.
+- The built GUI in `src/reshelf/web/` is committed. After changing anything in `web/`, run `npm run build` and commit the rebuilt files with the change.

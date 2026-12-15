@@ -1,0 +1,66 @@
+<!doctype html>
+<html><head><meta charset="utf-8"><link rel="stylesheet" href="style.css">
+<style>
+  .split { display: grid; grid-template-columns: 340px 1fr; gap: 14px; flex: 1; min-height: 0; padding-bottom: 20px; }
+  .kv { display: grid; grid-template-columns: 110px 1fr; gap: 4px 12px; font-size: 13px; }
+  .kv div:nth-child(odd) { color: var(--muted); }
+  .warnbox { border: 1px solid #e0a43a55; background: #e0a43a12; border-radius: 8px; padding: 10px 12px; font-size: 13px; }
+  .warnbox b { color: var(--warn); }
+  .st { font-size: 12px; }
+</style></head>
+<body>
+<aside>
+  <div class="logo">re<span>shelf</span></div>
+  <div class="nav">New run</div>
+  <div class="nav active">History <span class="count">3</span></div>
+  <div class="aside-foot">Journal: ~/.reshelf/journal.db<br>v0.1.0</div>
+</aside>
+<main>
+  <header><h1>History</h1><span class="sub">Every run is recorded, so any of them can be undone.</span></header>
+  <div class="content">
+    <div class="split">
+      <div class="card" style="padding:8px">
+        <div class="list-item sel">
+          <div class="top"><b>Run 3</b><span class="pill partial">partially undone</span></div>
+          <div class="paths">Today 20:52 · link · 47 files</div>
+          <div class="paths mono">D:\Downloads\TV → D:\Media\TV Shows</div>
+        </div>
+        <div class="list-item">
+          <div class="top"><b>Run 2</b><span class="pill applied">applied</span></div>
+          <div class="paths">Yesterday 18:10 · copy · 12 files</div>
+          <div class="paths mono">E:\Rips\Movies → D:\Media\Movies</div>
+        </div>
+        <div class="list-item">
+          <div class="top"><b>Run 1</b><span class="pill undone">undone</span></div>
+          <div class="paths">Dec 12 · rename · 8 files</div>
+          <div class="paths mono">D:\Anime → D:\Media\Anime</div>
+        </div>
+      </div>
+
+      <div class="card" style="display:flex; flex-direction:column; gap:14px">
+        <div class="row" style="justify-content:space-between">
+          <div style="font-size:17px; font-weight:600">Run 3 <span class="pill partial" style="margin-left:6px">partially undone</span></div>
+          <span class="btn danger">Retry undo</span>
+        </div>
+        <div class="kv">
+          <div>Source</div><div class="mono">D:\Downloads\TV</div>
+          <div>Library</div><div class="mono">D:\Media\TV Shows</div>
+          <div>Layout</div><div>Plex · link mode</div>
+          <div>Pattern</div><div class="mono">{show}.S{season}E{episode}*</div>
+        </div>
+        <div class="warnbox">
+          <b>1 file was kept for safety.</b> The original was deleted, so the library copy is now the only one.
+          Move it back or delete it yourself, then retry.
+        </div>
+        <table class="mono">
+          <tr><th>File</th><th>Status</th></tr>
+          <tr><td><span class="dir">The Office/Season 02/</span>The Office - s02e05.mkv</td><td class="st">removed</td></tr>
+          <tr><td><span class="dir">The Office/Season 02/</span>The Office - s02e05.en.srt</td><td class="st">removed</td></tr>
+          <tr><td><span class="dir">Severance/Season 02/</span>Severance - s02e03.mkv</td><td class="st warn">kept: only copy left</td></tr>
+          <tr><td><span class="dir">Severance/Season 02/</span>Severance - s02e04.mkv</td><td class="st">removed</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</main>
+</body></html>

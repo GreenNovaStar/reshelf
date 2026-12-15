@@ -11,8 +11,10 @@ from pathlib import Path
 from typing import Any
 
 from fastapi import FastAPI, HTTPException
+from fastapi.responses import HTMLResponse
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
+from starlette.staticfiles import StaticFiles
 
 from reshelf import __version__
 from reshelf.apply import PlanHasConflictsError, apply_plan
@@ -24,6 +26,12 @@ from reshelf.presets import PRESETS, UnknownPresetError
 from reshelf.undo import UndoError, find_run, undo_run
 
 LOCAL_HOSTS = ["127.0.0.1", "localhost"]
+# Built GUI (web/ compiled by `npm run build`), shipped inside the package.
+WEB_DIR = Path(__file__).parent / "web"
+
+_GUI_MISSING = """<!doctype html><title>reshelf</title>
+<p>The reshelf GUI hasn't been built. Run <code>npm install && npm run build</code> in
+<code>web/</code>, or use the API directly (see <a href="/docs">/docs</a>).</p>"""
 
 
 class PlanRequest(BaseModel):
@@ -38,7 +46,9 @@ class ApplyRequest(PlanRequest):
     mode: Mode = "link"
 
 
-def create_app(journal_path: Path, *, allowed_hosts: list[str] | None = None) -> FastAPI:
+def create_app(
+    journal_path: Path, *, allowed_hosts: list[str] | None = None, web_dir: Path = WEB_DIR
+) -> FastAPI:
     app = FastAPI(title="reshelf", version=__version__)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts or LOCAL_HOSTS)
 
@@ -46,6 +56,10 @@ def create_app(journal_path: Path, *, allowed_hosts: list[str] | None = None) ->
         # One connection per request: sync endpoints run on a thread pool and
         # sqlite connections can't be shared across threads.
         return Journal(journal_path)
+
+    @app.get("/info")
+    def info() -> dict[str, str]:
+        return {"version": __version__, "journal": str(journal_path)}
 
     @app.get("/presets")
     def list_presets() -> list[dict[str, str]]:
@@ -128,6 +142,16 @@ def create_app(journal_path: Path, *, allowed_hosts: list[str] | None = None) ->
             "ok": result.ok,
             "problems": result.problems,
         }
+
+    # Mounted last so API routes take precedence; the GUI uses hash routing, so it
+    # never needs paths other than "/" and its assets.
+    if (web_dir / "index.html").is_file():
+        app.mount("/", StaticFiles(directory=web_dir, html=True), name="gui")
+    else:
+
+        @app.get("/", response_class=HTMLResponse, include_in_schema=False)
+        def gui_missing() -> str:
+            return _GUI_MISSING
 
     return app
 
