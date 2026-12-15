@@ -147,7 +147,7 @@ Starts the server on `127.0.0.1` and opens the GUI in your default browser. Need
 
 | Option | Default | Description |
 |---|---|---|
-| `--port` | `8765` | Port to listen on. `0` picks a free one. |
+| `--port` | `8765` | Port to listen on. `0` picks a free one. Keep the same port to keep the GUI's remembered settings, which browsers store per address. |
 | `--browser` / `--no-browser` | browser | Whether to open the browser automatically. The URL is printed either way. |
 
 If the port is busy, it exits with code 1 and suggests opening the existing address (reshelf may already be running) or choosing another port. Stop it with Ctrl+C.
