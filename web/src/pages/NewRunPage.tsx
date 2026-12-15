@@ -1,9 +1,24 @@
+import type { PlanRequest } from '../api'
 import { useStoredState } from '../storage'
 import { FoldersCard } from './newrun/FoldersCard'
-import { DEFAULT_SETTINGS, SETTINGS_KEY, validSettings } from './newrun/settings'
+import { PatternCard } from './newrun/PatternCard'
+import { PreviewCard } from './newrun/PreviewCard'
+import { DEFAULT_SETTINGS, missingInput, SETTINGS_KEY, validSettings } from './newrun/settings'
+import { usePreview } from './newrun/usePreview'
 
 export function NewRunPage() {
   const [settings, update] = useStoredState(SETTINGS_KEY, DEFAULT_SETTINGS, validSettings)
+  const waitingFor = missingInput(settings)
+  const request: PlanRequest | null = waitingFor
+    ? null
+    : {
+        source: settings.source.trim(),
+        dest: settings.dest.trim(),
+        pattern: settings.pattern,
+        regex: settings.regex,
+        preset: settings.preset,
+      }
+  const { plan, error, loading } = usePreview(request)
 
   return (
     <main className="page">
@@ -13,6 +28,16 @@ export function NewRunPage() {
       </header>
       <div className="content">
         <FoldersCard settings={settings} onChange={update} />
+        <PatternCard
+          pattern={settings.pattern}
+          regex={settings.regex}
+          plan={plan}
+          error={error}
+          loading={loading}
+          waitingFor={waitingFor}
+          onChange={update}
+        />
+        <PreviewCard plan={plan} placeholder={waitingFor ?? error ?? 'Loading preview…'} />
       </div>
     </main>
   )
