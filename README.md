@@ -125,3 +125,7 @@ uv run pytest          # test
 ```
 
 See [docs/architecture.md](docs/architecture.md) for how the code is organized.
+
+## License
+
+[MIT](LICENSE)

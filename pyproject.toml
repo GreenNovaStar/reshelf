@@ -3,6 +3,8 @@ name = "reshelf"
 version = "0.1.0"
 description = "Rename media libraries into Plex, Jellyfin, and Kodi layouts, with undo."
 readme = "README.md"
+license = "MIT"
+license-files = ["LICENSE"]
 authors = [
     { name = "GreenNovaStar", email = "brianyip5@gmail.com" }
 ]
