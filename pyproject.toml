@@ -15,14 +15,23 @@ dependencies = [
 [project.scripts]
 reshelf = "reshelf.cli:main"
 
+[project.optional-dependencies]
+api = [
+    "fastapi>=0.168.1",
+    "uvicorn>=0.57.0",
+]
+
 [build-system]
 requires = ["uv_build>=0.13.7,<0.14.0"]
 build-backend = "uv_build"
 
 [dependency-groups]
 dev = [
+    "fastapi>=0.168.1",
+    "httpx2>=2.18.1",
     "pytest>=9.2.0",
     "ruff>=0.17.7",
+    "uvicorn>=0.57.0",
 ]
 
 [tool.ruff]

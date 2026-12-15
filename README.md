@@ -4,8 +4,6 @@ Rename a media library into the layout Plex, Jellyfin, Emby, or Kodi expects, an
 
 You describe how your files are named today (a simple template or a regex with named groups). reshelf previews the result, then builds the target layout. The default is hardlinks, so your originals stay untouched. Every run is written to a journal so it can be undone.
 
-> Status: in development.
-
 ## Usage
 
 Preview what would happen (nothing is changed):
@@ -72,14 +70,6 @@ For anything trickier, pass `--regex` and use Python named groups: `(?P<show>.+?
 
 Subtitles (`.srt`, `.ass`, ...) and `.nfo` files named after a video move with it, keeping language tags like `.en`.
 
-## Planned features
-- User-defined patterns: templates like `{show}.S{season}E{episode}` or regex with named groups
-- Output presets for Plex, Jellyfin/Emby, and Kodi
-- Dry-run preview of old → new names, with unmatched files flagged
-- Hardlink mode (default) or in-place rename
-- Undo any run from a SQLite journal
-- Core engine usable as a library, so a GUI can be added on top via a local HTTP API
-
 ## Setup
 Requires [uv](https://docs.astral.sh/uv/).
 
@@ -87,6 +77,28 @@ Requires [uv](https://docs.astral.sh/uv/).
 uv sync
 uv run reshelf --help
 ```
+
+## HTTP API (for GUIs)
+
+The same engine is available over a local HTTP API. It needs the `api` extra (`pip install 'reshelf[api]'`; already included in the dev setup above).
+
+```bash
+reshelf serve                # http://127.0.0.1:8765, interactive docs at /docs
+reshelf serve --port 9000
+```
+
+| Method | Path | Body / result |
+|---|---|---|
+| GET | `/presets` | List of `{name, description}` |
+| POST | `/preview` | `{source, dest, pattern, regex?, preset?}` returns the plan: operations, unmatched, skipped, conflicts, warnings |
+| POST | `/apply` | Same as preview plus `mode?` (`link`/`copy`/`rename`). Returns `{run_id, done, ok, error}`; 409 with the plan if it has conflicts |
+| GET | `/runs` | Runs, newest first |
+| GET | `/runs/{id}` | A run with its operations |
+| POST | `/runs/{id}/undo` | `{run_id, undone, ok, problems}`; 409 if already undone |
+
+Bad patterns, unknown presets, and missing source folders return 400.
+
+The API can rename and delete files, so it only listens on 127.0.0.1 and only accepts requests addressed to `localhost` / `127.0.0.1` (which blocks DNS-rebinding attacks). It requires `Content-Type: application/json` and sends no CORS headers, so web pages you visit can't call it. `--host 0.0.0.0` exposes it to your network with no authentication; reshelf prints a warning when you do that.
 
 ## Development
 ```bash

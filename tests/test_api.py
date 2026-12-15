@@ -1,0 +1,172 @@
+import sys
+from pathlib import Path
+from typing import Any
+
+import pytest
+from fastapi.testclient import TestClient
+from typer.testing import CliRunner
+
+from reshelf.api import create_app
+from reshelf.cli import app as cli_app
+
+PATTERN = "{show}.S{season}E{episode}*"
+
+
+@pytest.fixture
+def src(tmp_path: Path) -> Path:
+    folder = tmp_path / "src"
+    folder.mkdir()
+    (folder / "Lost.S01E01.mkv").write_text("video", encoding="utf-8")
+    (folder / "Lost.S01E01.en.srt").write_text("subs", encoding="utf-8")
+    return folder
+
+
+@pytest.fixture
+def client(tmp_path: Path) -> TestClient:
+    return TestClient(create_app(tmp_path / "j.db"), base_url="http://127.0.0.1")
+
+
+def body(src: Path, tmp_path: Path, **extra: Any) -> dict[str, Any]:
+    return {"source": str(src), "dest": str(tmp_path / "lib"), "pattern": PATTERN, **extra}
+
+
+def test_presets(client: TestClient) -> None:
+    response = client.get("/presets")
+    assert response.status_code == 200
+    assert [p["name"] for p in response.json()] == ["plex", "jellyfin", "kodi"]
+
+
+def test_preview_returns_plan_and_changes_nothing(
+    client: TestClient, src: Path, tmp_path: Path
+) -> None:
+    response = client.post("/preview", json=body(src, tmp_path, preset="jellyfin"))
+    assert response.status_code == 200
+    plan = response.json()
+    assert plan["ok"] is True
+    targets = sorted(Path(op["target"]).name for op in plan["operations"])
+    assert targets == ["Lost S01E01.en.srt", "Lost S01E01.mkv"]
+    companion = next(op for op in plan["operations"] if op["companion_of"])
+    assert companion["companion_of"].endswith("Lost.S01E01.mkv")
+    assert not (tmp_path / "lib").exists()
+
+
+@pytest.mark.parametrize(
+    ("override", "message"),
+    [
+        ({"pattern": "{nope}"}, "Unknown field"),
+        ({"preset": "winamp"}, "Unknown preset"),
+        ({"source": "Z:/definitely/missing"}, "doesn't exist"),
+    ],
+)
+def test_preview_bad_input_is_400(
+    client: TestClient, src: Path, tmp_path: Path, override: dict[str, str], message: str
+) -> None:
+    response = client.post("/preview", json={**body(src, tmp_path), **override})
+    assert response.status_code == 400
+    assert message in response.json()["detail"]
+
+
+def test_apply_list_and_undo_round_trip(client: TestClient, src: Path, tmp_path: Path) -> None:
+    response = client.post("/apply", json=body(src, tmp_path))
+    assert response.status_code == 200
+    result = response.json()
+    assert result == {"run_id": 1, "done": 2, "ok": True, "error": None}
+    target = tmp_path / "lib" / "Lost" / "Season 01" / "Lost - s01e01.mkv"
+    assert target.samefile(src / "Lost.S01E01.mkv")
+
+    runs = client.get("/runs").json()
+    assert [(r["id"], r["status"], r["mode"], r["files"]) for r in runs] == [
+        (1, "applied", "link", 2)
+    ]
+    detail = client.get("/runs/1").json()
+    assert {op["state"] for op in detail["operations"]} == {"done"}
+
+    undone = client.post("/runs/1/undo").json()
+    assert undone == {"run_id": 1, "undone": 2, "ok": True, "problems": []}
+    assert not (tmp_path / "lib").exists()
+    assert client.get("/runs/1").json()["status"] == "undone"
+
+    again = client.post("/runs/1/undo")
+    assert again.status_code == 409 and "already undone" in again.json()["detail"]
+
+
+def test_apply_copy_mode(client: TestClient, src: Path, tmp_path: Path) -> None:
+    assert client.post("/apply", json=body(src, tmp_path, mode="copy")).json()["ok"]
+    target = tmp_path / "lib" / "Lost" / "Season 01" / "Lost - s01e01.mkv"
+    assert not target.samefile(src / "Lost.S01E01.mkv")
+
+
+def test_apply_with_conflicts_is_409(client: TestClient, src: Path, tmp_path: Path) -> None:
+    (src / "dup").mkdir()
+    (src / "dup" / "Lost.S01E01.mkv").write_text("other", encoding="utf-8")
+    response = client.post("/apply", json=body(src, tmp_path))
+    assert response.status_code == 409
+    [conflict] = response.json()["detail"]["plan"]["conflicts"]
+    assert len(conflict["sources"]) == 2
+    assert not (tmp_path / "lib").exists()
+
+
+def test_bad_mode_is_422(client: TestClient, src: Path, tmp_path: Path) -> None:
+    assert client.post("/apply", json=body(src, tmp_path, mode="teleport")).status_code == 422
+
+
+def test_unknown_run_is_404(client: TestClient) -> None:
+    assert client.get("/runs/9").status_code == 404
+    assert client.post("/runs/9/undo").status_code == 404
+
+
+def test_foreign_host_header_is_rejected(tmp_path: Path, src: Path) -> None:
+    client = TestClient(create_app(tmp_path / "j.db"), base_url="http://evil.example")
+    response = client.post("/apply", json=body(src, tmp_path))
+    assert response.status_code == 400
+    assert not (tmp_path / "lib").exists()
+
+
+def test_non_json_content_type_is_rejected(client: TestClient, src: Path, tmp_path: Path) -> None:
+    # Browsers send text/plain cross-site without a CORS preflight.
+    import json
+
+    response = client.post(
+        "/apply", content=json.dumps(body(src, tmp_path)), headers={"content-type": "text/plain"}
+    )
+    assert response.status_code == 422
+    assert not (tmp_path / "lib").exists()
+
+
+def test_serve_without_api_extra(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "uvicorn", None)
+    result = CliRunner().invoke(cli_app, ["serve"])
+    assert result.exit_code == 1
+    assert "pip install 'reshelf[api]'" in result.output
+
+
+@pytest.mark.parametrize(
+    ("host", "allowed", "warns"),
+    [("127.0.0.1", ["127.0.0.1", "localhost"], False), ("0.0.0.0", ["*"], True)],
+)
+def test_serve_host_rules(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, host: str, allowed: list[str], warns: bool
+) -> None:
+    import uvicorn
+
+    import reshelf.api
+
+    calls: dict[str, Any] = {}
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: calls.update(kw))
+    real_create = reshelf.api.create_app
+    monkeypatch.setattr(
+        reshelf.api,
+        "create_app",
+        lambda path, allowed_hosts: (
+            calls.update(path=path, allowed=allowed_hosts)
+            or real_create(path, allowed_hosts=allowed_hosts)
+        ),
+    )
+    result = CliRunner().invoke(
+        cli_app, ["serve", "--host", host, "--port", "0", "--journal", str(tmp_path / "j.db")]
+    )
+    assert result.exit_code == 0, result.output
+    assert calls["host"] == host and calls["port"] == 0
+    assert calls["allowed"] == allowed
+    assert calls["path"] == tmp_path / "j.db"
+    assert ("Warning" in result.output) is warns

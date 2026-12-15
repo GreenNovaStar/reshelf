@@ -5,8 +5,8 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from reshelf.patterns import Pattern
-from reshelf.presets import Preset
+from reshelf.patterns import Pattern, compile_pattern
+from reshelf.presets import Preset, get_preset
 
 VIDEO_EXTENSIONS = frozenset(
     {
@@ -74,6 +74,24 @@ def scan(source_root: Path, *, exclude: Path | None = None) -> list[Path]:
             dirnames[:] = [d for d in dirnames if not _same_path(current / d, exclude)]
         files.extend(current / name for name in filenames)
     return sorted(files)
+
+
+class SourceFolderError(ValueError):
+    pass
+
+
+def plan_from_spec(
+    source_root: Path, dest_root: Path, pattern: str, preset: str, *, regex: bool = False
+) -> Plan:
+    """Plan from user input: a pattern string and a preset name.
+
+    Raises PatternError, UnknownPresetError, or SourceFolderError for bad input.
+    """
+    compiled = compile_pattern(pattern, regex=regex)
+    target_preset = get_preset(preset)
+    if not source_root.is_dir():
+        raise SourceFolderError(f"Source folder doesn't exist: {source_root}")
+    return build_plan(source_root, dest_root, compiled, target_preset)
 
 
 def build_plan(source_root: Path, dest_root: Path, pattern: Pattern, preset: Preset) -> Plan:

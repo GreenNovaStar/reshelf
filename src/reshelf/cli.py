@@ -14,9 +14,9 @@ from rich.table import Table
 from reshelf import __version__
 from reshelf.apply import apply_plan
 from reshelf.journal import DEFAULT_JOURNAL, Journal
-from reshelf.patterns import PatternError, compile_pattern
-from reshelf.planner import Plan, build_plan
-from reshelf.presets import PRESETS, UnknownPresetError, get_preset
+from reshelf.patterns import PatternError
+from reshelf.planner import Plan, SourceFolderError, plan_from_spec
+from reshelf.presets import PRESETS, UnknownPresetError
 from reshelf.undo import UndoError, find_run, undo_run
 
 app = typer.Typer(
@@ -212,6 +212,34 @@ def history(journal: JournalOpt = None) -> None:
     console.print(table)
 
 
+@app.command()
+def serve(
+    host: Annotated[str, typer.Option(help="Address to listen on.")] = "127.0.0.1",
+    port: Annotated[int, typer.Option(help="Port to listen on (0 picks a free one).")] = 8765,
+    journal: JournalOpt = None,
+) -> None:
+    """Run the local HTTP API for GUIs (needs: pip install 'reshelf[api]')."""
+    try:
+        import uvicorn
+
+        from reshelf.api import LOCAL_HOSTS, create_app
+    except ImportError:
+        err.print("[red]Error:[/red] The API needs extra packages: pip install 'reshelf\\[api]'")
+        raise typer.Exit(1) from None
+
+    allowed_hosts = LOCAL_HOSTS
+    if host not in LOCAL_HOSTS:
+        # Reached by other machines, so their Host headers must be accepted too.
+        allowed_hosts = ["*"]
+        err.print(
+            f"[yellow]Warning:[/yellow] listening on {escape(host)}. Anyone who can reach this "
+            "address can rename and delete files in folders you can access."
+        )
+    uvicorn.run(
+        create_app(_journal_path(journal), allowed_hosts=allowed_hosts), host=host, port=port
+    )
+
+
 def _local_time(iso: str) -> str:
     return datetime.fromisoformat(iso).astimezone().strftime("%Y-%m-%d %H:%M")
 
@@ -222,12 +250,10 @@ def _journal_path(option: Path | None) -> Path:
 
 def _make_plan(source: Path, dest: Path, pattern: str, regex: bool, preset: str) -> Plan:
     try:
-        compiled = compile_pattern(pattern, regex=regex)
-        target_preset = get_preset(preset)
-    except (PatternError, UnknownPresetError) as exc:
+        return plan_from_spec(source, dest, pattern, preset, regex=regex)
+    except (PatternError, UnknownPresetError, SourceFolderError) as exc:
         err.print(f"[red]Error:[/red] {escape(str(exc.args[0]))}")
         raise typer.Exit(2) from None
-    return build_plan(source, dest, compiled, target_preset)
 
 
 def render_plan(plan: Plan) -> None:

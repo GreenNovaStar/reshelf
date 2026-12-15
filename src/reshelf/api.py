@@ -1,0 +1,165 @@
+"""Local HTTP API over the core engine, for GUIs. Requires the `api` extra.
+
+This API renames and deletes files, so it is meant for the local machine only:
+- requests must carry a localhost Host header, which blocks DNS-rebinding pages;
+- JSON bodies require Content-Type: application/json (FastAPI's default), and no
+  CORS headers are sent, so other websites can't post to it from a browser.
+"""
+
+from pathlib import Path
+from typing import Any
+
+from fastapi import FastAPI, HTTPException
+from pydantic import BaseModel
+from starlette.middleware.trustedhost import TrustedHostMiddleware
+
+from reshelf import __version__
+from reshelf.apply import PlanHasConflictsError, apply_plan
+from reshelf.journal import Journal, Mode, Run
+from reshelf.patterns import PatternError
+from reshelf.planner import Plan, SourceFolderError, plan_from_spec
+from reshelf.presets import PRESETS, UnknownPresetError
+from reshelf.undo import UndoError, find_run, undo_run
+
+LOCAL_HOSTS = ["127.0.0.1", "localhost"]
+
+
+class PlanRequest(BaseModel):
+    source: Path
+    dest: Path
+    pattern: str
+    regex: bool = False
+    preset: str = "plex"
+
+
+class ApplyRequest(PlanRequest):
+    mode: Mode = "link"
+
+
+def create_app(journal_path: Path, *, allowed_hosts: list[str] | None = None) -> FastAPI:
+    app = FastAPI(title="reshelf", version=__version__)
+    app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts or LOCAL_HOSTS)
+
+    def journal() -> Journal:
+        # One connection per request: sync endpoints run on a thread pool and
+        # sqlite connections can't be shared across threads.
+        return Journal(journal_path)
+
+    @app.get("/presets")
+    def list_presets() -> list[dict[str, str]]:
+        return [{"name": p.name, "description": p.description} for p in PRESETS.values()]
+
+    @app.post("/preview")
+    def preview(request: PlanRequest) -> dict[str, Any]:
+        return plan_to_dict(_plan(request))
+
+    @app.post("/apply")
+    def apply(request: ApplyRequest) -> dict[str, Any]:
+        plan = _plan(request)
+        with journal() as db:
+            try:
+                result = apply_plan(plan, db, request.mode)
+            except PlanHasConflictsError as exc:
+                raise HTTPException(
+                    409, {"message": str(exc), "plan": plan_to_dict(plan)}
+                ) from None
+        return {
+            "run_id": result.run_id,
+            "done": result.done,
+            "ok": result.ok,
+            "error": result.error,
+        }
+
+    @app.get("/runs")
+    def list_runs() -> list[dict[str, Any]]:
+        with journal() as db:
+            return [_run_to_dict(run, len(db.operations(run.id))) for run in db.runs()]
+
+    @app.get("/runs/{run_id}")
+    def get_run(run_id: int) -> dict[str, Any]:
+        with journal() as db:
+            run = db.get_run(run_id)
+            if run is None:
+                raise HTTPException(404, f"Run {run_id} doesn't exist.")
+            ops = db.operations(run_id)
+        return {
+            **_run_to_dict(run, len(ops)),
+            "operations": [
+                {
+                    "source": str(op.source),
+                    "target": str(op.target),
+                    "state": op.state,
+                    "error": op.error,
+                }
+                for op in ops
+            ],
+        }
+
+    @app.post("/runs/{run_id}/undo")
+    def undo(run_id: int) -> dict[str, Any]:
+        with journal() as db:
+            if db.get_run(run_id) is None:
+                raise HTTPException(404, f"Run {run_id} doesn't exist.")
+            try:
+                find_run(db, run_id)
+            except UndoError as exc:
+                raise HTTPException(409, str(exc)) from None
+            result = undo_run(db, run_id)
+        return {
+            "run_id": result.run_id,
+            "undone": result.undone,
+            "ok": result.ok,
+            "problems": result.problems,
+        }
+
+    return app
+
+
+def plan_to_dict(plan: Plan) -> dict[str, Any]:
+    return {
+        "source_root": str(plan.source_root),
+        "dest_root": str(plan.dest_root),
+        "ok": plan.ok,
+        "operations": [
+            {
+                "source": str(op.source),
+                "target": str(op.target),
+                "companion_of": str(op.companion_of) if op.companion_of else None,
+            }
+            for op in plan.operations
+        ],
+        "unmatched": [str(p) for p in plan.unmatched],
+        "skipped": [str(p) for p in plan.skipped],
+        "conflicts": [
+            {
+                "target": str(c.target),
+                "sources": [str(s) for s in c.sources],
+                "reason": c.reason,
+            }
+            for c in plan.conflicts
+        ],
+        "warnings": plan.warnings,
+    }
+
+
+def _plan(request: PlanRequest) -> Plan:
+    try:
+        return plan_from_spec(
+            request.source, request.dest, request.pattern, request.preset, regex=request.regex
+        )
+    except (PatternError, UnknownPresetError, SourceFolderError) as exc:
+        raise HTTPException(400, str(exc.args[0])) from None
+
+
+def _run_to_dict(run: Run, file_count: int) -> dict[str, Any]:
+    return {
+        "id": run.id,
+        "created_at": run.created_at,
+        "mode": run.mode,
+        "source_root": str(run.source_root),
+        "dest_root": str(run.dest_root),
+        "preset": run.preset,
+        "pattern": run.pattern,
+        "status": run.status,
+        "files": file_count,
+    }

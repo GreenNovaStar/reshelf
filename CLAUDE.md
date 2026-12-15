@@ -3,8 +3,14 @@
 Python CLI that renames media libraries into Plex / Jellyfin / Kodi layouts from user-defined filename patterns, with undo.
 
 ## Architecture
-- `src/reshelf/`: the core engine (pattern parsing, target presets, planning, applying, journal/undo) as plain, typed functions with no CLI or I/O-presentation code. A future HTTP API for a GUI will call the same core.
-- `src/reshelf/cli.py`: thin Typer + Rich layer over the core. No business logic here.
+- Core engine: plain, typed functions, with no CLI or HTTP code.
+  - `patterns.py`: templates or regexes become `Pattern`, which produces `MediaInfo`
+  - `presets.py`: `MediaInfo` becomes a target path (plex/jellyfin/kodi), plus Windows-safe sanitizing
+  - `planner.py`: scan, companions, conflicts. `build_plan` is the main entry; `plan_from_spec` takes raw user input
+  - `journal.py`: SQLite runs, operations, created_dirs
+  - `apply.py`: carry out a plan (link/copy/rename), write-ahead journaling
+  - `undo.py`: reverse a run; never deletes what it can't prove it made
+- `cli.py`: thin Typer + Rich layer. `api.py`: thin FastAPI layer (optional `api` extra; imported lazily by `reshelf serve`). No business logic in either; both go through `plan_from_spec`, `apply_plan`, `undo_run`.
 - `tests/`: pytest. Filesystem tests use `tmp_path`; never touch real media.
 
 ## Design rules
@@ -12,6 +18,9 @@ Python CLI that renames media libraries into Plex / Jellyfin / Kodi layouts from
 - Write the journal entry *before* each filesystem change, so a crash midway is still undoable.
 - Default mode is hardlinks (originals untouched); in-place rename is opt-in.
 - Must handle Windows: illegal filename characters, long paths, case-insensitive collisions.
+- Escape file names before printing with Rich (`rich.markup.escape`); names like `[Group] Show` are common.
+- The API changes files: keep TrustedHostMiddleware (localhost only), strict JSON content type, and no CORS.
+- Tests write files with `encoding="utf-8"` (the Windows default is cp1252) and pass `--journal`/`tmp_path` so they never touch `~/.reshelf`.
 
 ## Commands
 - Install: `uv sync`
