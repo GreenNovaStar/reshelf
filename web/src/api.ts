@@ -157,6 +157,14 @@ function post<T>(path: string, body?: unknown): Promise<T> {
   })
 }
 
+/** Fired on window after anything that adds or changes runs (apply, undo). */
+export const RUNS_CHANGED = 'reshelf:runs-changed'
+
+function announceRunsChanged<T>(result: Promise<T>): Promise<T> {
+  // Even failed requests may have changed runs (e.g. an apply that stopped partway).
+  return result.finally(() => window.dispatchEvent(new Event(RUNS_CHANGED)))
+}
+
 export const api = {
   info: () => request<Info>('/info'),
   presets: () => request<Preset[]>('/presets'),
@@ -169,8 +177,8 @@ export const api = {
       body: JSON.stringify(body),
       signal,
     }),
-  apply: (body: ApplyRequest) => post<ApplyResult>('/apply', body),
+  apply: (body: ApplyRequest) => announceRunsChanged(post<ApplyResult>('/apply', body)),
   runs: () => request<Run[]>('/runs'),
   run: (id: number) => request<RunDetail>(`/runs/${id}`),
-  undo: (id: number) => post<UndoResult>(`/runs/${id}/undo`),
+  undo: (id: number) => announceRunsChanged(post<UndoResult>(`/runs/${id}/undo`)),
 }

@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { api, ApiError } from './api'
+import { api, ApiError, RUNS_CHANGED } from './api'
 import { errorResponse, fakeApi } from './test/fakeApi'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -32,6 +32,19 @@ describe('api client', () => {
     await api.undo(3)
     const init = fetchMock.mock.calls[0][1] as RequestInit
     expect(init.body).toBeUndefined()
+  })
+
+  it('announces when apply or undo may have changed runs', async () => {
+    fakeApi({
+      'POST /apply': { ok: true },
+      'POST /runs/1/undo': () => errorResponse(409, 'Run 1 is already undone.'),
+    })
+    const seen = vi.fn()
+    window.addEventListener(RUNS_CHANGED, seen)
+    await api.apply({ source: 'a', dest: 'b', pattern: '{title}' })
+    await api.undo(1).catch(() => {})
+    window.removeEventListener(RUNS_CHANGED, seen)
+    expect(seen).toHaveBeenCalledTimes(2)
   })
 
   it.each([

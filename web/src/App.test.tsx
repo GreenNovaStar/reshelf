@@ -1,5 +1,6 @@
-import { act, render, screen } from '@testing-library/react'
+import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
+import { RUNS_CHANGED } from './api'
 import { App } from './App'
 import { parseRoute } from './route'
 import { fakeApi } from './test/fakeApi'
@@ -37,6 +38,23 @@ describe('App shell', () => {
     })
     expect(screen.getByRole('heading', { name: 'History' })).toBeInTheDocument()
     expect(screen.getByRole('link', { name: /History/ })).toHaveAttribute('aria-current', 'page')
+  })
+
+  it('refreshes the run count when runs change', async () => {
+    let runs = [{ id: 1 }]
+    fakeApi({
+      'GET /info': { version: '0.1.0', journal: 'j.db' },
+      'GET /runs': () => runs,
+      'GET /presets': [],
+    })
+    render(<App />)
+    const history = screen.getByRole('link', { name: /History/ })
+    await waitFor(() => expect(history).toHaveTextContent('History1'))
+    runs = [{ id: 1 }, { id: 2 }]
+    await act(async () => {
+      window.dispatchEvent(new Event(RUNS_CHANGED))
+    })
+    await waitFor(() => expect(history).toHaveTextContent('History2'))
   })
 
   it('says when the server is unreachable', async () => {

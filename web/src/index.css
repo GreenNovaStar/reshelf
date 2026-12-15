@@ -723,3 +723,78 @@ table {
   margin: 4px 0 0;
   padding: 0 8px;
 }
+
+/* Action bar */
+.action-bar {
+  border-top: 1px solid var(--line);
+  background: var(--panel);
+  padding: 12px 28px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.action-bar .msg {
+  flex: 1;
+  min-width: 0;
+}
+
+a.btn {
+  text-decoration: none;
+  display: inline-block;
+}
+
+.banner {
+  border-radius: 8px;
+  padding: 8px 12px;
+  font-size: 13px;
+  border: 1px solid var(--line);
+}
+
+.bad-banner {
+  border-color: #e5596b55;
+  background: #e5596b14;
+  color: #ffc2ca;
+}
+
+.ok-banner {
+  border-color: #3fb68b55;
+  background: #3fb68b14;
+  color: #b7ecd8;
+}
+
+.warn-banner {
+  border-color: #e0a43a55;
+  background: #e0a43a12;
+  color: #f3d9a6;
+}
+
+.muted-banner {
+  color: var(--muted);
+  border-color: transparent;
+  padding-left: 0;
+}
+
+.link {
+  background: none;
+  border: 0;
+  padding: 0;
+  color: var(--accent);
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: inherit;
+}
+
+.modal.confirm {
+  width: min(480px, calc(100vw - 40px));
+}
+
+.modal.confirm h2 {
+  font-size: 17px;
+  margin: 0;
+}
+
+.confirm-body p {
+  margin: 6px 0;
+  overflow-wrap: anywhere;
+}

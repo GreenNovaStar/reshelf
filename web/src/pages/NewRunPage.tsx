@@ -1,5 +1,7 @@
-import type { PlanRequest } from '../api'
+import { useState } from 'react'
+import type { ApplyRequest } from '../api'
 import { useStoredState } from '../storage'
+import { ActionBar } from './newrun/ActionBar'
 import { FoldersCard } from './newrun/FoldersCard'
 import { PatternCard } from './newrun/PatternCard'
 import { PreviewCard } from './newrun/PreviewCard'
@@ -9,7 +11,8 @@ import { usePreview } from './newrun/usePreview'
 export function NewRunPage() {
   const [settings, update] = useStoredState(SETTINGS_KEY, DEFAULT_SETTINGS, validSettings)
   const waitingFor = missingInput(settings)
-  const request: PlanRequest | null = waitingFor
+  const [refresh, setRefresh] = useState(0)
+  const request: ApplyRequest | null = waitingFor
     ? null
     : {
         source: settings.source.trim(),
@@ -17,8 +20,11 @@ export function NewRunPage() {
         pattern: settings.pattern,
         regex: settings.regex,
         preset: settings.preset,
+        mode: settings.mode,
       }
-  const { plan, error, loading } = usePreview(request)
+  // Mode doesn't change the plan, so leave it out of the preview request.
+  const previewRequest = request && { ...request, mode: undefined }
+  const { plan, error, loading } = usePreview(previewRequest, refresh)
 
   return (
     <main className="page">
@@ -39,6 +45,12 @@ export function NewRunPage() {
         />
         <PreviewCard plan={plan} placeholder={waitingFor ?? error ?? 'Loading preview…'} />
       </div>
+      <ActionBar
+        request={request}
+        plan={error ? null : plan}
+        loading={loading}
+        onChanged={() => setRefresh((n) => n + 1)}
+      />
     </main>
   )
 }

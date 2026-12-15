@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { api, type Info } from './api'
+import { api, RUNS_CHANGED, type Info } from './api'
 import { HistoryPage } from './pages/HistoryPage'
 import { NewRunPage } from './pages/NewRunPage'
 import { useRoute, type Route } from './route'
@@ -18,12 +18,16 @@ export function App() {
     api.info().then(setInfo, () => setInfo(null))
   }, [])
 
-  // Refresh the History count whenever the page changes (e.g. after applying).
+  // Refresh the History count on page changes and whenever runs change.
   useEffect(() => {
-    api.runs().then(
-      (runs) => setRunCount(runs.length),
-      () => setRunCount(null),
-    )
+    const refresh = () =>
+      api.runs().then(
+        (runs) => setRunCount(runs.length),
+        () => setRunCount(null),
+      )
+    void refresh()
+    window.addEventListener(RUNS_CHANGED, refresh)
+    return () => window.removeEventListener(RUNS_CHANGED, refresh)
   }, [route])
 
   return (
