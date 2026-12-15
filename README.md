@@ -20,7 +20,7 @@ Downloads/                                   Library/TV/
 - **Undo.** Every change is written to a journal *before* it happens, so any run can be reversed, even one that crashed halfway. Undo never deletes a file it can't prove it made.
 - **Subtitles and `.nfo` files follow their video**, keeping language tags like `.en` and `.forced`.
 - **Safe names everywhere.** Names are cleaned for Windows, and the tool catches case-insensitive collisions and long paths.
-- **Local HTTP API** so a GUI can be built on the same engine.
+- **Web GUI** (`reshelf gui`) with live preview as you type, color-highlighted matches, a folder picker, and one-click undo. **Local HTTP API** for building other front ends.
 
 ## Requirements
 
@@ -42,7 +42,11 @@ With pip: `pip install .` or `pip install ".[api]"`.
 
 Or run it straight from the checkout without installing: `uv sync`, then `uv run reshelf ...`.
 
+![The reshelf GUI](docs/images/gui-new-run.png)
+
 ## Quick start
+
+Prefer a GUI? Run `reshelf gui` (needs the `api` extra) and follow the screen; see [docs/gui.md](docs/gui.md). The same steps from the command line:
 
 **1. Preview.** Nothing changes:
 
@@ -91,6 +95,7 @@ Choose the output layout with `--preset plex` (default), `jellyfin` (also for Em
 
 | Topic | |
 |---|---|
+| [GUI](docs/gui.md) | Starting the GUI, each screen, the folder picker, troubleshooting |
 | [Patterns](docs/patterns.md) | Template and regex syntax, every field, matching rules, how text is cleaned |
 | [Presets](docs/presets.md) | Exact output layout per media server, companion files, name cleaning, conflicts |
 | [Modes, journal, and undo](docs/modes-and-undo.md) | link vs. copy vs. rename, how runs are recorded, what undo will and won't do, crash recovery |
@@ -106,13 +111,14 @@ Choose the output layout with `--preset plex` (default), `jellyfin` (also for Em
 
 Everything else is set per command; see the [CLI reference](docs/cli.md).
 
-## HTTP API
+## GUI and HTTP API
 
 ```bash
-reshelf serve        # http://127.0.0.1:8765, interactive docs at /docs
+reshelf gui          # start the server and open the GUI in your browser
+reshelf serve        # just the server: GUI at http://127.0.0.1:8765/, API docs at /docs
 ```
 
-Endpoints for presets, preview, apply, runs, and undo. It only accepts local requests and can't be called by websites you visit. See [docs/api.md](docs/api.md).
+Both need the `api` extra. The API has endpoints for presets, folder browsing, preview, apply, runs, and undo. It only accepts local requests and can't be called by websites you visit. See [docs/api.md](docs/api.md).
 
 ## Development
 
@@ -122,6 +128,16 @@ uv build               # build
 uv run ruff format .   # format
 uv run ruff check .    # lint
 uv run pytest          # test
+```
+
+The GUI lives in `web/` (React + TypeScript + Vite; needs Node 22.12 or later):
+
+```bash
+cd web
+npm install
+npm run dev            # dev server with hot reload; API calls go to a running `reshelf serve`
+npm run format && npm run lint && npm test
+npm run build          # writes src/reshelf/web/; commit the result
 ```
 
 See [docs/architecture.md](docs/architecture.md) for how the code is organized.
