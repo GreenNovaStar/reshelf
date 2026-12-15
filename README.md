@@ -34,6 +34,18 @@ reshelf apply ~/Downloads/Shows --dest ~/Media/TV --pattern "{show}.S{season}E{e
 
 Every run is recorded in a journal (`~/.reshelf/journal.db`; override with `--journal` or `RESHELF_JOURNAL`) before any file is touched. Runs with conflicts (two files that would get the same name, or a target that already exists) are refused.
 
+### Undo
+
+```bash
+reshelf history     # list runs
+reshelf undo        # undo the latest run (asks first)
+reshelf undo 3      # undo a specific run
+```
+
+Undo removes the links or copies a run made (or moves renamed files back) and deletes folders the run created if they're now empty. It also works on runs that stopped partway because of an error or a crash.
+
+Undo never deletes something it can't prove it made. If a library file was replaced or edited since the run, or the original is gone so the library file is the only copy, it's kept and reported. Fix those and run the same `undo` again to retry them.
+
 `reshelf presets` lists the target layouts (`plex`, `jellyfin` for Jellyfin and Emby, `kodi`).
 
 ### Patterns

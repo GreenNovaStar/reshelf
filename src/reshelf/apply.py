@@ -102,11 +102,14 @@ def _perform(mode: Mode, source: Path, target: Path) -> None:
             partial.unlink(missing_ok=True)
             raise
     else:
-        try:
-            os.rename(source, target)
-        except OSError as exc:
-            if exc.errno != errno.EXDEV and getattr(exc, "winerror", None) != (
-                _WIN_NOT_SAME_DEVICE
-            ):
-                raise
-            shutil.move(source, target)
+        move(source, target)
+
+
+def move(source: Path, target: Path) -> None:
+    """Rename, falling back to copy-and-delete when crossing drives."""
+    try:
+        os.rename(source, target)
+    except OSError as exc:
+        if exc.errno != errno.EXDEV and getattr(exc, "winerror", None) != _WIN_NOT_SAME_DEVICE:
+            raise
+        shutil.move(source, target)

@@ -1,6 +1,7 @@
 """Command-line interface. Keep this a thin layer over the core modules."""
 
 import sys
+from datetime import datetime
 from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
@@ -16,6 +17,7 @@ from reshelf.journal import DEFAULT_JOURNAL, Journal
 from reshelf.patterns import PatternError, compile_pattern
 from reshelf.planner import Plan, build_plan
 from reshelf.presets import PRESETS, UnknownPresetError, get_preset
+from reshelf.undo import UndoError, find_run, undo_run
 
 app = typer.Typer(
     help="Rename media libraries into Plex, Jellyfin, and Kodi layouts, with undo.",
@@ -143,6 +145,75 @@ def apply_command(
     )
     err.print(f"Undo what was done with: reshelf undo {result.run_id}")
     raise typer.Exit(1)
+
+
+@app.command()
+def undo(
+    run_id: Annotated[
+        int | None, typer.Argument(help="Run to undo. Default: the latest one.", show_default=False)
+    ] = None,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask for confirmation.")] = False,
+    journal: JournalOpt = None,
+) -> None:
+    """Reverse a run: remove the links/copies it made, or move renamed files back."""
+    path = _journal_path(journal)
+    if not path.exists():
+        err.print("[red]Error:[/red] No runs to undo (no journal yet).")
+        raise typer.Exit(1)
+    with Journal(path) as db:
+        try:
+            run = find_run(db, run_id)
+        except UndoError as exc:
+            err.print(f"[red]Error:[/red] {escape(str(exc))}")
+            raise typer.Exit(1) from None
+        count = len(db.operations(run.id))
+        console.print(
+            escape(
+                f"Run {run.id} ({run.created_at}, {run.mode}, {count} file(s)): "
+                f"{run.source_root} -> {run.dest_root}"
+            )
+        )
+        if not yes:
+            typer.confirm(f"Undo run {run.id}?", abort=True)
+        result = undo_run(db, run.id)
+
+    console.print(f"[green]Undid {result.undone} file(s) from run {result.run_id}.[/green]")
+    if not result.ok:
+        err.print(f"[yellow]Kept {len(result.problems)} file(s):[/yellow]")
+        for problem in result.problems:
+            err.print(f"  {escape(problem)}")
+        err.print("Fix these and run the same undo again to retry them.")
+        raise typer.Exit(1)
+
+
+@app.command()
+def history(journal: JournalOpt = None) -> None:
+    """List past runs."""
+    path = _journal_path(journal)
+    if not path.exists():
+        console.print("No runs yet.")
+        return
+    with Journal(path) as db:
+        runs = db.runs()
+        if not runs:
+            console.print("No runs yet.")
+            return
+        table = Table("Run", "When", "Mode", "Files", "Status", "Source -> Destination")
+        table.columns[5].overflow = "fold"
+        for run in runs:
+            table.add_row(
+                str(run.id),
+                _local_time(run.created_at),
+                run.mode,
+                str(len(db.operations(run.id))),
+                run.status.replace("_", " "),
+                escape(f"{run.source_root} -> {run.dest_root}"),
+            )
+    console.print(table)
+
+
+def _local_time(iso: str) -> str:
+    return datetime.fromisoformat(iso).astimezone().strftime("%Y-%m-%d %H:%M")
 
 
 def _journal_path(option: Path | None) -> Path:
