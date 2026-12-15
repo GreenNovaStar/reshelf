@@ -15,6 +15,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from reshelf import __version__
 from reshelf.apply import PlanHasConflictsError, apply_plan
+from reshelf.folders import FolderAccessError, FolderNotFoundError, list_folders
 from reshelf.journal import Journal, Mode, Run
 from reshelf.patterns import PatternError
 from reshelf.planner import Plan, SourceFolderError, plan_from_spec
@@ -48,6 +49,21 @@ def create_app(journal_path: Path, *, allowed_hosts: list[str] | None = None) ->
     @app.get("/presets")
     def list_presets() -> list[dict[str, str]]:
         return [{"name": p.name, "description": p.description} for p in PRESETS.values()]
+
+    @app.get("/fs/list")
+    def browse(path: str | None = None) -> dict[str, Any]:
+        try:
+            listing = list_folders(path)
+        except FolderNotFoundError as exc:
+            raise HTTPException(404, str(exc)) from None
+        except FolderAccessError as exc:
+            raise HTTPException(403, str(exc)) from None
+        return {
+            "path": listing.path,
+            "parent": listing.parent,
+            "home": listing.home,
+            "folders": [{"name": f.name, "path": f.path} for f in listing.folders],
+        }
 
     @app.post("/preview")
     def preview(request: PlanRequest) -> dict[str, Any]:

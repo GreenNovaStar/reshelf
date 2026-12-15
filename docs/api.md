@@ -27,7 +27,8 @@ The API shares the journal with the CLI (same `--journal` / `RESHELF_JOURNAL` ru
 |---|---|
 | 200 | Success. Check `ok` in apply/undo responses: the request succeeded, but some files may have failed or been kept. |
 | 400 | Bad input (invalid pattern, unknown preset, missing source folder), or a non-local `Host` header |
-| 404 | Run doesn't exist |
+| 403 | Folder can't be read (`/fs/list`) |
+| 404 | Run or folder doesn't exist |
 | 409 | Plan has conflicts (apply), or run is already undone (undo) |
 | 422 | Request body is malformed (missing field, wrong type, unknown mode, wrong content type) |
 
@@ -36,6 +37,7 @@ The API shares the journal with the CLI (same `--journal` / `RESHELF_JOURNAL` ru
 | Method | Path | Purpose |
 |---|---|---|
 | GET | [`/presets`](#get-presets) | List target layouts |
+| GET | [`/fs/list`](#get-fslist) | Browse folders (for a folder picker) |
 | POST | [`/preview`](#post-preview) | Plan a run without changing anything |
 | POST | [`/apply`](#post-apply) | Plan and carry out a run |
 | GET | [`/runs`](#get-runs) | List runs |
@@ -51,6 +53,33 @@ The API shares the journal with the CLI (same `--journal` / `RESHELF_JOURNAL` ru
   {"name": "kodi", "description": "Kodi: Show (Year)/Season 01/Show (Year) S01E01E02 - Title.ext"}
 ]
 ```
+
+### GET /fs/list
+
+Lists the subfolders of a folder, so a GUI can offer a folder picker. (A browser can't tell a web page the real path of a folder the user picks.) Only folder names and paths are returned, never files or their contents.
+
+| Query | Description |
+|---|---|
+| `path` | Folder to list. `~` means the home folder. Omit it for the top level: all drives on Windows, `/` elsewhere. |
+
+```json
+{
+  "path": "C:\\Media",
+  "parent": "C:\\",
+  "home": "C:\\Users\\you",
+  "folders": [
+    {"name": "Movies", "path": "C:\\Media\\Movies"},
+    {"name": "TV Shows", "path": "C:\\Media\\TV Shows"}
+  ]
+}
+```
+
+- `folders` is sorted by name, ignoring case. Folders starting with `.` and folders marked hidden or system on Windows (like `$Recycle.Bin`) are left out.
+- `parent` is `null` at a drive root or `/`; list the top level (no `path`) to go up from there.
+- At the top level, `path` and `parent` are both `null`.
+- `home` is always included, for a "Home" shortcut.
+
+Errors: `404` if the folder doesn't exist (or is a file), `403` if it can't be read.
 
 ### POST /preview
 
