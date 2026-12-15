@@ -50,6 +50,9 @@ class Conflict:
 class Plan:
     source_root: Path
     dest_root: Path
+    # What produced the plan, recorded in the journal.
+    pattern: str = ""
+    preset: str = ""
     operations: list[Operation] = field(default_factory=list)
     unmatched: list[Path] = field(default_factory=list)
     # Files that are already at their target.
@@ -76,7 +79,9 @@ def scan(source_root: Path, *, exclude: Path | None = None) -> list[Path]:
 def build_plan(source_root: Path, dest_root: Path, pattern: Pattern, preset: Preset) -> Plan:
     source_root = source_root.resolve()
     dest_root = dest_root.resolve()
-    plan = Plan(source_root=source_root, dest_root=dest_root)
+    plan = Plan(
+        source_root=source_root, dest_root=dest_root, pattern=pattern.source, preset=preset.name
+    )
 
     # If the library is being built inside the source folder, don't treat its
     # contents as new input.

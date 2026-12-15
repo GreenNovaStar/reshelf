@@ -20,6 +20,20 @@ The.Office.S01E01.720p.mkv     The Office/Season 01/The Office - s01e01.mkv
 The.Office.S01E01.720p.en.srt  The Office/Season 01/The Office - s01e01.en.srt
 ```
 
+Build the library (shows the same preview, then asks for confirmation):
+
+```bash
+reshelf apply ~/Downloads/Shows --dest ~/Media/TV --pattern "{show}.S{season}E{episode}*"
+```
+
+| `--mode` | What happens |
+|---|---|
+| `link` (default) | Hardlinks: the library points at the same data, originals stay where they are, no extra disk space. Source and destination must be on the same drive. |
+| `copy` | Full copies. Works across drives, uses double the space. |
+| `rename` | Moves the original files into the library. |
+
+Every run is recorded in a journal (`~/.reshelf/journal.db`; override with `--journal` or `RESHELF_JOURNAL`) before any file is touched. Runs with conflicts (two files that would get the same name, or a target that already exists) are refused.
+
 `reshelf presets` lists the target layouts (`plex`, `jellyfin` for Jellyfin and Emby, `kodi`).
 
 ### Patterns

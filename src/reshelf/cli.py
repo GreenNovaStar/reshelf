@@ -1,6 +1,7 @@
 """Command-line interface. Keep this a thin layer over the core modules."""
 
 import sys
+from enum import StrEnum
 from pathlib import Path
 from typing import Annotated
 
@@ -10,6 +11,8 @@ from rich.markup import escape
 from rich.table import Table
 
 from reshelf import __version__
+from reshelf.apply import apply_plan
+from reshelf.journal import DEFAULT_JOURNAL, Journal
 from reshelf.patterns import PatternError, compile_pattern
 from reshelf.planner import Plan, build_plan
 from reshelf.presets import PRESETS, UnknownPresetError, get_preset
@@ -40,6 +43,32 @@ RegexOpt = Annotated[
     bool, typer.Option("--regex", help="Treat --pattern as a regex with named groups.")
 ]
 PresetOpt = Annotated[str, typer.Option("--preset", help=f"Target layout: {', '.join(PRESETS)}.")]
+JournalOpt = Annotated[
+    Path | None,
+    typer.Option(
+        "--journal",
+        envvar="RESHELF_JOURNAL",
+        help=f"Journal database used for undo. Default: {DEFAULT_JOURNAL}",
+        show_default=False,
+    ),
+]
+
+
+class ModeChoice(StrEnum):
+    link = "link"
+    copy = "copy"
+    rename = "rename"
+
+
+ModeOpt = Annotated[
+    ModeChoice,
+    typer.Option(
+        "--mode",
+        "-m",
+        help="link: hardlinks, originals untouched (same drive only). "
+        "copy: full copies. rename: move the originals.",
+    ),
+]
 
 
 @app.callback()
@@ -77,12 +106,55 @@ def preview(
         raise typer.Exit(1)
 
 
+@app.command(name="apply")
+def apply_command(
+    source: SourceArg,
+    dest: DestOpt,
+    pattern: PatternOpt,
+    regex: RegexOpt = False,
+    preset: PresetOpt = "plex",
+    mode: ModeOpt = ModeChoice.link,
+    yes: Annotated[bool, typer.Option("--yes", "-y", help="Don't ask for confirmation.")] = False,
+    journal: JournalOpt = None,
+) -> None:
+    """Build the library. Every change is journaled so it can be undone."""
+    plan = _make_plan(source, dest, pattern, regex, preset)
+    render_plan(plan)
+    if not plan.ok:
+        err.print("[red]Resolve the conflicts above before applying.[/red]")
+        raise typer.Exit(1)
+    if not plan.operations:
+        console.print("Nothing to do.")
+        return
+    if not yes:
+        typer.confirm(f"Apply {len(plan.operations)} change(s) using {mode.value}?", abort=True)
+
+    with Journal(_journal_path(journal)) as db:
+        result = apply_plan(plan, db, mode.value)
+    if result.ok:
+        console.print(
+            f"[green]Run {result.run_id}: {result.done} file(s) done.[/green] "
+            f"Undo with: reshelf undo {result.run_id}"
+        )
+        return
+    err.print(
+        f"[red]Run {result.run_id} stopped after {result.done} file(s):[/red] "
+        f"{escape(result.error or '')}"
+    )
+    err.print(f"Undo what was done with: reshelf undo {result.run_id}")
+    raise typer.Exit(1)
+
+
+def _journal_path(option: Path | None) -> Path:
+    return option if option is not None else DEFAULT_JOURNAL
+
+
 def _make_plan(source: Path, dest: Path, pattern: str, regex: bool, preset: str) -> Plan:
     try:
         compiled = compile_pattern(pattern, regex=regex)
         target_preset = get_preset(preset)
     except (PatternError, UnknownPresetError) as exc:
-        err.print(f"[red]Error:[/red] {exc.args[0]}")
+        err.print(f"[red]Error:[/red] {escape(str(exc.args[0]))}")
         raise typer.Exit(2) from None
     return build_plan(source, dest, compiled, target_preset)
 
