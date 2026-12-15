@@ -47,7 +47,26 @@ def test_preview_returns_plan_and_changes_nothing(
     assert targets == ["Lost S01E01.en.srt", "Lost S01E01.mkv"]
     companion = next(op for op in plan["operations"] if op["companion_of"])
     assert companion["companion_of"].endswith("Lost.S01E01.mkv")
+    assert companion["match"] is None
     assert not (tmp_path / "lib").exists()
+
+
+def test_preview_includes_match_details_and_counts(
+    client: TestClient, src: Path, tmp_path: Path
+) -> None:
+    (src / "holiday.mp4").write_text("x", encoding="utf-8")
+    plan = client.post("/preview", json=body(src, tmp_path)).json()
+    assert plan["kind"] == "episode"
+    assert (plan["videos_total"], plan["videos_matched"]) == (2, 1)
+    video = next(op for op in plan["operations"] if not op["companion_of"])
+    assert video["match"] == {
+        "subject": "Lost.S01E01",
+        "fields": {"show": "Lost", "season": 1, "episode": 1},
+        "spans": {"show": [0, 4], "season": [6, 8], "episode": [9, 11]},
+    }
+    assert plan["unmatched"] == [
+        {"path": str((src / "holiday.mp4").resolve()), "subject": "holiday"}
+    ]
 
 
 @pytest.mark.parametrize(

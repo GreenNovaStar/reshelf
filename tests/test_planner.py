@@ -121,3 +121,20 @@ def test_long_target_paths_are_warned(tmp_path: Path) -> None:
 def test_scan_is_sorted_and_honours_exclude(tmp_path: Path) -> None:
     touch(tmp_path, "b.mkv", "a.mkv", "skip/c.mkv")
     assert scan(tmp_path, exclude=tmp_path / "skip") == [tmp_path / "a.mkv", tmp_path / "b.mkv"]
+
+
+def test_plan_reports_kind_counts_subjects_and_matches(tmp_path: Path) -> None:
+    src = tmp_path / "src"
+    touch(src, "Lost.S01E01.mkv", "Lost.S01E01.srt", "holiday.mp4")
+    plan = build_plan(src, tmp_path / "lib", PATTERN, PLEX)
+    assert plan.kind == "episode"
+    assert (plan.videos_total, plan.videos_matched) == (2, 1)
+    root = src.resolve()
+    assert plan.subjects == {
+        root / "Lost.S01E01.mkv": "Lost.S01E01",
+        root / "holiday.mp4": "holiday",
+    }
+    video = next(op for op in plan.operations if op.companion_of is None)
+    companion = next(op for op in plan.operations if op.companion_of is not None)
+    assert video.match is not None and video.match.info.episode == 1
+    assert companion.match is None

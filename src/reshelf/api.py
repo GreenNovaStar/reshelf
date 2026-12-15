@@ -6,6 +6,7 @@ This API renames and deletes files, so it is meant for the local machine only:
   CORS headers are sent, so other websites can't post to it from a browser.
 """
 
+from dataclasses import asdict
 from pathlib import Path
 from typing import Any
 
@@ -17,7 +18,7 @@ from reshelf import __version__
 from reshelf.apply import PlanHasConflictsError, apply_plan
 from reshelf.folders import FolderAccessError, FolderNotFoundError, list_folders
 from reshelf.journal import Journal, Mode, Run
-from reshelf.patterns import PatternError
+from reshelf.patterns import PatternError, PatternMatch
 from reshelf.planner import Plan, SourceFolderError, plan_from_spec
 from reshelf.presets import PRESETS, UnknownPresetError
 from reshelf.undo import UndoError, find_run, undo_run
@@ -136,15 +137,21 @@ def plan_to_dict(plan: Plan) -> dict[str, Any]:
         "source_root": str(plan.source_root),
         "dest_root": str(plan.dest_root),
         "ok": plan.ok,
+        "kind": plan.kind,
+        "videos_total": plan.videos_total,
+        "videos_matched": plan.videos_matched,
         "operations": [
             {
                 "source": str(op.source),
                 "target": str(op.target),
                 "companion_of": str(op.companion_of) if op.companion_of else None,
+                "match": _match_to_dict(op.match),
             }
             for op in plan.operations
         ],
-        "unmatched": [str(p) for p in plan.unmatched],
+        "unmatched": [
+            {"path": str(p), "subject": plan.subjects.get(p, "")} for p in plan.unmatched
+        ],
         "skipped": [str(p) for p in plan.skipped],
         "conflicts": [
             {
@@ -155,6 +162,17 @@ def plan_to_dict(plan: Plan) -> dict[str, Any]:
             for c in plan.conflicts
         ],
         "warnings": plan.warnings,
+    }
+
+
+def _match_to_dict(match: PatternMatch | None) -> dict[str, Any] | None:
+    if match is None:
+        return None
+    fields = {k: v for k, v in asdict(match.info).items() if v is not None and k != "kind"}
+    return {
+        "subject": match.subject,
+        "fields": fields,
+        "spans": {name: list(span) for name, span in match.spans.items()},
     }
 
 

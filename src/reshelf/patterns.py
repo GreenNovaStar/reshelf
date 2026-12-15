@@ -52,11 +52,20 @@ class Pattern:
     # Patterns with "/" see the folder structure, e.g. "{show}/Season {season}/*E{episode}".
     matches_path: bool
 
+    def subject(self, relative_path: PurePath) -> str:
+        """The text this pattern is compared against for a file."""
+        without_ext = relative_path.with_suffix("")
+        return without_ext.as_posix() if self.matches_path else without_ext.name
+
     def match(self, relative_path: PurePath) -> MediaInfo | None:
         """Extract media info from a file path relative to the library root."""
-        without_ext = relative_path.with_suffix("")
-        subject = without_ext.as_posix() if self.matches_path else without_ext.name
-        m = self.regex.fullmatch(subject) if not self.is_regex else self.regex.search(subject)
+        details = self.match_details(relative_path)
+        return details.info if details else None
+
+    def match_details(self, relative_path: PurePath) -> "PatternMatch | None":
+        """Like match(), plus where in the subject each field was found."""
+        subject = self.subject(relative_path)
+        m = self.regex.search(subject) if self.is_regex else self.regex.fullmatch(subject)
         if m is None:
             return None
         values = {k: v for k, v in m.groupdict().items() if v is not None}
@@ -74,7 +83,21 @@ class Pattern:
             fields.setdefault("season", 1)
         elif "title" not in fields:
             return None
-        return MediaInfo(kind=self.kind, **fields)  # type: ignore[arg-type]
+        spans = {name: m.span(name) for name in values if name in fields}
+        return PatternMatch(
+            info=MediaInfo(kind=self.kind, **fields),  # type: ignore[arg-type]
+            subject=subject,
+            spans=spans,
+        )
+
+
+@dataclass(frozen=True)
+class PatternMatch:
+    info: MediaInfo
+    # The text the pattern saw: the file stem, or the relative path for patterns with "/".
+    subject: str
+    # Field name -> (start, end) character offsets within subject.
+    spans: dict[str, tuple[int, int]]
 
 
 def clean_text(raw: str) -> str:

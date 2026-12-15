@@ -106,3 +106,38 @@ def test_invalid_patterns_are_rejected(source: str, regex: bool, message: str) -
 )
 def test_clean_text(raw: str, expected: str) -> None:
     assert clean_text(raw) == expected
+
+
+def test_match_details_reports_field_spans_in_subject() -> None:
+    p = compile_pattern("{show}.S{season}E{episode}*")
+    details = p.match_details(PurePath("The.Office.S02E05.720p.mkv"))
+    assert details is not None
+    assert details.subject == "The.Office.S02E05.720p"
+    assert details.spans == {"show": (0, 10), "season": (12, 14), "episode": (15, 17)}
+    assert {k: details.subject[a:b] for k, (a, b) in details.spans.items()} == {
+        "show": "The.Office",
+        "season": "02",
+        "episode": "05",
+    }
+    assert details.info.show == "The Office"
+
+
+def test_match_details_spans_cover_path_for_path_patterns() -> None:
+    p = compile_pattern("{show}/Season {season}/*E{episode}*")
+    details = p.match_details(PurePath("Severance/Season 2/sev.e03.mkv"))
+    assert details is not None
+    assert details.subject == "Severance/Season 2/sev.e03"
+    assert details.subject[slice(*details.spans["show"])] == "Severance"
+    assert details.subject[slice(*details.spans["episode"])] == "03"
+
+
+def test_match_details_omits_unmatched_optional_groups() -> None:
+    p = compile_pattern(r"(?P<title>[^(]+?)(?: \((?P<year>\d{4})\))?$", regex=True)
+    details = p.match_details(PurePath("Heat.mkv"))
+    assert details is not None and set(details.spans) == {"title"}
+
+
+def test_subject_without_match() -> None:
+    p = compile_pattern("{show}.S{season}E{episode}")
+    assert p.subject(PurePath("dir/holiday.mp4")) == "holiday"
+    assert p.match_details(PurePath("dir/holiday.mp4")) is None

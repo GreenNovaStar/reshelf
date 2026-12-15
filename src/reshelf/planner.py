@@ -5,7 +5,7 @@ from collections import defaultdict
 from dataclasses import dataclass, field
 from pathlib import Path
 
-from reshelf.patterns import Pattern, compile_pattern
+from reshelf.patterns import MediaKind, Pattern, PatternMatch, compile_pattern
 from reshelf.presets import Preset, get_preset
 
 VIDEO_EXTENSIONS = frozenset(
@@ -37,6 +37,8 @@ class Operation:
     target: Path
     # The video this subtitle/.nfo belongs to; None for videos themselves.
     companion_of: Path | None = None
+    # How the pattern matched this video; None for companions.
+    match: PatternMatch | None = None
 
 
 @dataclass(frozen=True)
@@ -53,6 +55,10 @@ class Plan:
     # What produced the plan, recorded in the journal.
     pattern: str = ""
     preset: str = ""
+    kind: MediaKind = "episode"
+    videos_total: int = 0
+    # Video -> the text the pattern was compared against, for every scanned video.
+    subjects: dict[Path, str] = field(default_factory=dict)
     operations: list[Operation] = field(default_factory=list)
     unmatched: list[Path] = field(default_factory=list)
     # Files that are already at their target.
@@ -63,6 +69,10 @@ class Plan:
     @property
     def ok(self) -> bool:
         return not self.conflicts
+
+    @property
+    def videos_matched(self) -> int:
+        return self.videos_total - len(self.unmatched)
 
 
 def scan(source_root: Path, *, exclude: Path | None = None) -> list[Path]:
@@ -110,14 +120,18 @@ def build_plan(source_root: Path, dest_root: Path, pattern: Pattern, preset: Pre
     videos = [f for f in files if f.suffix.lower() in VIDEO_EXTENSIONS]
     companions = [f for f in files if f.suffix.lower() in COMPANION_EXTENSIONS]
 
+    plan.kind = pattern.kind
+    plan.videos_total = len(videos)
     candidates: list[Operation] = []
     for video in videos:
-        info = pattern.match(video.relative_to(source_root))
-        if info is None:
+        relative = video.relative_to(source_root)
+        plan.subjects[video] = pattern.subject(relative)
+        details = pattern.match_details(relative)
+        if details is None:
             plan.unmatched.append(video)
             continue
-        target = dest_root / preset.target(info, video.suffix)
-        candidates.append(Operation(video, target))
+        target = dest_root / preset.target(details.info, video.suffix)
+        candidates.append(Operation(video, target, match=details))
 
     candidates.extend(_companion_operations(candidates, companions))
 

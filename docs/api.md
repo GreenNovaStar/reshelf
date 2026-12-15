@@ -108,19 +108,28 @@ Response, a **plan**:
   "source_root": "C:\\Media\\Downloads",
   "dest_root": "C:\\Media\\Library",
   "ok": true,
+  "kind": "episode",
+  "videos_total": 2,
+  "videos_matched": 1,
   "operations": [
     {
       "source": "C:\\Media\\Downloads\\Lost.S01E01.mkv",
       "target": "C:\\Media\\Library\\Lost\\Season 01\\Lost - s01e01.mkv",
-      "companion_of": null
+      "companion_of": null,
+      "match": {
+        "subject": "Lost.S01E01",
+        "fields": {"show": "Lost", "season": 1, "episode": 1},
+        "spans": {"show": [0, 4], "season": [6, 8], "episode": [9, 11]}
+      }
     },
     {
       "source": "C:\\Media\\Downloads\\Lost.S01E01.en.srt",
       "target": "C:\\Media\\Library\\Lost\\Season 01\\Lost - s01e01.en.srt",
-      "companion_of": "C:\\Media\\Downloads\\Lost.S01E01.mkv"
+      "companion_of": "C:\\Media\\Downloads\\Lost.S01E01.mkv",
+      "match": null
     }
   ],
-  "unmatched": ["C:\\Media\\Downloads\\notes.mp4"],
+  "unmatched": [{"path": "C:\\Media\\Downloads\\notes.mp4", "subject": "notes"}],
   "skipped": [],
   "conflicts": [],
   "warnings": []
@@ -130,11 +139,20 @@ Response, a **plan**:
 | Field | Description |
 |---|---|
 | `ok` | `true` when there are no conflicts, so the plan can be applied |
+| `kind` | `"episode"` or `"movie"`, decided by the pattern's fields |
+| `videos_total`, `videos_matched` | How many videos were found, and how many the pattern matched |
 | `operations` | Files that would be created or moved. `companion_of` is the video a subtitle/`.nfo` belongs to, otherwise `null`. |
-| `unmatched` | Videos the pattern didn't match |
+| `operations[].match` | For videos, how the pattern matched (below). `null` for companions. |
+| `unmatched` | Videos the pattern didn't match: `{"path", "subject"}` |
 | `skipped` | Sources already at their target |
 | `conflicts` | `[{"target", "sources": [...], "reason"}]`. Any conflict blocks apply. |
 | `warnings` | Human-readable strings, e.g. long paths |
+
+**Match details**, used by the GUI to highlight file names:
+
+- `subject` is the exact text the pattern was compared against: the file name without its extension, or the path relative to the source folder (with `/` separators) for patterns containing `/`.
+- `fields` holds the extracted values after [cleaning](patterns.md#how-extracted-text-is-cleaned). Numbers are integers, and `season` is filled in as `1` when the pattern has none.
+- `spans` maps each field to `[start, end]` character offsets in `subject` (end is exclusive), covering the raw text before cleaning. So `subject.slice(start, end)` in JavaScript gives `"The.Office"` for a show cleaned to `"The Office"`. A defaulted season has no span.
 
 Errors: `400` with a message string, e.g.
 
