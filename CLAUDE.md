@@ -12,6 +12,7 @@ Python CLI that renames media libraries into Plex / Jellyfin / Kodi layouts from
   - `undo.py`: reverse a run; never deletes what it can't prove it made
 - `cli.py`: thin Typer + Rich layer. `api.py`: thin FastAPI layer (optional `api` extra; imported lazily by `reshelf serve`). No business logic in either; both go through `plan_from_spec`, `apply_plan`, `undo_run`.
 - `tests/`: pytest. Filesystem tests use `tmp_path`; never touch real media.
+- `docs/`: user docs (patterns, presets, modes-and-undo, cli, api) and `architecture.md` for contributors. The README is an overview that links to them. When behavior, a flag, an endpoint, or an exit code changes, update the matching doc in the same commit.
 
 ## Design rules
 - Plan before acting: compute the full list of old → new paths, detect collisions, and show a preview before changing anything.
