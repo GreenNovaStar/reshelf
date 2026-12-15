@@ -4,7 +4,47 @@ Rename a media library into the layout Plex, Jellyfin, Emby, or Kodi expects, an
 
 You describe how your files are named today (a simple template or a regex with named groups). reshelf previews the result, then builds the target layout. The default is hardlinks, so your originals stay untouched. Every run is written to a journal so it can be undone.
 
-> Status: early scaffold. Only `reshelf version` works so far.
+> Status: in development.
+
+## Usage
+
+Preview what would happen (nothing is changed):
+
+```bash
+reshelf preview ~/Downloads/Shows --dest ~/Media/TV --pattern "{show}.S{season}E{episode}*" --preset plex
+```
+
+```
+From                           To
+The.Office.S01E01.720p.mkv     The Office/Season 01/The Office - s01e01.mkv
+The.Office.S01E01.720p.en.srt  The Office/Season 01/The Office - s01e01.en.srt
+```
+
+`reshelf presets` lists the target layouts (`plex`, `jellyfin` for Jellyfin and Emby, `kodi`).
+
+### Patterns
+
+A pattern describes how your files are named **now**. It must match the whole file name, without the extension.
+
+| Syntax | Meaning |
+|---|---|
+| `{show}`, `{title}`, `{episode_title}` | Text fields. Dots and underscores become spaces. |
+| `{season}`, `{episode}`, `{episode_end}` | Numbers. Season defaults to 1. |
+| `{year}` | Four-digit year. |
+| `*` | Anything (ignored). |
+
+Episodes need `{show}` and `{episode}`; movies need `{title}`. Matching is case-insensitive. A pattern that contains `/` matches the path below the source folder, so folder names can supply fields: `{show}/Season {season}/*E{episode}*`.
+
+Examples:
+
+- `{show}.S{season}E{episode}*` matches `Lost.S01E02.720p.mkv`
+- `[*] {show} - {episode} *` matches `[Group] Frieren - 07 [1080p].mkv`
+- `{show} S{season}E{episode}-E{episode_end}` matches `Lost S01E01-E02.mkv`
+- `{title} ({year})*` matches `Heat (1995) 1080p.mkv`
+
+For anything trickier, pass `--regex` and use Python named groups: `(?P<show>.+?)\.(?P<season>\d+)x(?P<episode>\d+)`.
+
+Subtitles (`.srt`, `.ass`, ...) and `.nfo` files named after a video move with it, keeping language tags like `.en`.
 
 ## Planned features
 - User-defined patterns: templates like `{show}.S{season}E{episode}` or regex with named groups
