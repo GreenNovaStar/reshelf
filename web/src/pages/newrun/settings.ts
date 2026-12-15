@@ -33,3 +33,13 @@ export function missingInput(settings: NewRunSettings): string | null {
   if (!settings.pattern.trim()) return 'Type a pattern to see a preview.'
   return null
 }
+
+const PRESET_LABELS: Record<string, string> = {
+  plex: 'Plex',
+  jellyfin: 'Jellyfin / Emby',
+  kodi: 'Kodi',
+}
+
+export function presetLabel(name: string): string {
+  return PRESET_LABELS[name] ?? name
+}

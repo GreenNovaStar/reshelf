@@ -2,7 +2,7 @@ import { useEffect, useId, useState } from 'react'
 import { api, type Mode, type Preset } from '../../api'
 import { FolderPicker } from '../../components/FolderPicker'
 import { Segmented } from '../../components/Segmented'
-import { MODE_HINTS } from './settings'
+import { MODE_HINTS, presetLabel } from './settings'
 
 export interface FolderSettings {
   source: string
@@ -14,12 +14,6 @@ export interface FolderSettings {
 interface Props {
   settings: FolderSettings
   onChange: (update: Partial<FolderSettings>) => void
-}
-
-const PRESET_LABELS: Record<string, string> = {
-  plex: 'Plex',
-  jellyfin: 'Jellyfin / Emby',
-  kodi: 'Kodi',
 }
 
 const MODES: { value: Mode; label: string }[] = [
@@ -63,7 +57,7 @@ export function FoldersCard({ settings, onChange }: Props) {
             value={settings.preset}
             options={presets.map((p) => ({
               value: p.name,
-              label: PRESET_LABELS[p.name] ?? p.name,
+              label: presetLabel(p.name),
             }))}
             onChange={(name) => onChange({ preset: name })}
           />

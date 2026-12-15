@@ -2,7 +2,7 @@ import { act, render, screen, waitFor } from '@testing-library/react'
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { RUNS_CHANGED } from './api'
 import { App } from './App'
-import { parseRoute } from './route'
+import { parseRoute, parseRunId } from './route'
 import { fakeApi } from './test/fakeApi'
 
 afterEach(() => vi.unstubAllGlobals())
@@ -73,5 +73,16 @@ describe('parseRoute', () => {
     ['#/nonsense', 'new'],
   ])('%s -> %s', (hash, route) => {
     expect(parseRoute(hash)).toBe(route)
+  })
+})
+
+describe('parseRunId', () => {
+  it.each([
+    ['#/history/12', 12],
+    ['#/history', null],
+    ['#/history/abc', null],
+    ['#/12', null],
+  ])('%s -> %s', (hash, id) => {
+    expect(parseRunId(hash)).toBe(id)
   })
 })
