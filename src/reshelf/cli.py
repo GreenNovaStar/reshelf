@@ -218,7 +218,7 @@ def serve(
     port: Annotated[int, typer.Option(help="Port to listen on (0 picks a free one).")] = 8765,
     journal: JournalOpt = None,
 ) -> None:
-    """Run the local HTTP API for GUIs (needs: pip install 'reshelf[api]')."""
+    """Run the local HTTP API for GUIs. Needs the optional "api" extra."""
     try:
         import uvicorn
 

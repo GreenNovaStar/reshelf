@@ -170,3 +170,10 @@ def test_serve_host_rules(
     assert calls["allowed"] == allowed
     assert calls["path"] == tmp_path / "j.db"
     assert ("Warning" in result.output) is warns
+
+
+def test_serve_help_names_the_api_extra() -> None:
+    # Rich used to swallow "[api]" from the help text as markup.
+    for args in (["--help"], ["serve", "--help"]):
+        result = CliRunner().invoke(cli_app, args, env={"COLUMNS": "200"})
+        assert 'Needs the optional "api" extra.' in result.output
