@@ -328,3 +328,78 @@ def test_preview_regex_with_non_numeric_number_field_is_not_500(
     )
     assert response.status_code == 200
     assert [Path(u["path"]).name for u in response.json()["unmatched"]] == ["Lost.SxxE02.mkv"]
+
+
+@pytest.mark.parametrize("bad", ["*", "*.example.com", "nas.lan:8765", "", "  ", "a b"])
+def test_allowed_hosts_for_rejects_wildcards_ports_and_blanks(bad: str) -> None:
+    with pytest.raises(ValueError):
+        allowed_hosts_for("127.0.0.1", [bad])
+
+
+def test_allowed_hosts_for_drops_a_trailing_dot() -> None:
+    assert allowed_hosts_for("127.0.0.1", ["NAS.lan."])[0][-1] == "nas.lan"
+
+
+def test_allowed_hosts_for_rejects_an_empty_host() -> None:
+    with pytest.raises(ValueError):
+        allowed_hosts_for("", [])
+
+
+@pytest.mark.parametrize("args", [["--allow-host", "*"], ["--allow-host", "nas:1"], ["--host", ""]])
+def test_serve_rejects_bad_host_options(
+    args: list[str], tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import uvicorn
+
+    started: list[Any] = []
+    # Never start a real server, even if the option is wrongly accepted.
+    monkeypatch.setattr(uvicorn, "run", lambda app, **kw: started.append(kw))
+    result = CliRunner().invoke(cli_app, ["serve", *args, "--journal", str(tmp_path / "j.db")])
+    assert not started
+    assert result.exit_code == 2
+    assert "Traceback" not in result.output
+
+
+@pytest.mark.parametrize(
+    ("origin", "status"),
+    [
+        ("http://127.0.0.1:8765", 200),
+        ("http://localhost:8765", 403),
+        ("http://127.0.0.1", 403),
+        ("http://127.0.0.1:9999", 403),
+    ],
+)
+def test_origin_must_match_host_including_port(
+    tmp_path: Path, src: Path, origin: str, status: int
+) -> None:
+    client = TestClient(create_app(tmp_path / "j.db"), base_url="http://127.0.0.1:8765")
+    response = client.post("/preview", json=body(src, tmp_path), headers={"origin": origin})
+    assert response.status_code == status
+
+
+def test_vite_dev_proxy_requests_are_allowed(tmp_path: Path, src: Path) -> None:
+    # `npm run dev` proxies without changeOrigin: Host stays the dev server's.
+    client = TestClient(create_app(tmp_path / "j.db"), base_url="http://localhost:5173")
+    response = client.post(
+        "/preview", json=body(src, tmp_path), headers={"origin": "http://localhost:5173"}
+    )
+    assert response.status_code == 200
+
+
+@pytest.mark.parametrize("route", ["/preview", "/apply"])
+def test_json_routes_reject_a_missing_content_type(
+    client: TestClient, src: Path, tmp_path: Path, route: str
+) -> None:
+    import json
+
+    response = client.post(route, content=json.dumps(body(src, tmp_path)), headers={})
+    assert response.status_code == 422
+    assert not (tmp_path / "lib").exists()
+
+
+def test_all_interfaces_skips_odd_machine_names(monkeypatch: pytest.MonkeyPatch) -> None:
+    import socket
+
+    monkeypatch.setattr(socket, "gethostname", lambda: "Büro PC")
+    monkeypatch.setattr(socket, "getaddrinfo", lambda name, port: [])
+    assert allowed_hosts_for("0.0.0.0", []) == (LOCAL, True)

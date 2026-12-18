@@ -164,7 +164,7 @@ Starts the [HTTP API](api.md), and serves the GUI at `/`. Use this instead of `g
 |---|---|---|
 | `--host` | `127.0.0.1` | Address to listen on. Anything other than a loopback address (`127.0.0.1`, `::1`, `localhost`) exposes the API to your network **without authentication**, and reshelf prints a warning listing the host names it accepts. |
 | `--port` | `8765` | Port to listen on. `0` picks a free port (shown in the startup log). |
-| `--allow-host` | none | Another name or address clients may use in the URL, e.g. `nas.lan` or a reverse proxy's name. Repeat it for several. The local names, the `--host` address, and (for `0.0.0.0`/`::`) this machine's own name and addresses are always accepted. |
+| `--allow-host` | none | Another name or address clients may use in the URL, e.g. `nas.lan` or a reverse proxy's name: just the name, without a port. Wildcards like `*` are refused, since they would let any website reach the API through DNS rebinding. Repeat it for several. The local names, the `--host` address, and (for `0.0.0.0`/`::`) this machine's own name and addresses are always accepted. |
 
 Stop it with Ctrl+C.
 

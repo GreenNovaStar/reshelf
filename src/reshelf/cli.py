@@ -234,7 +234,11 @@ def serve(
 ) -> None:
     """Run the local HTTP API and GUI. Needs the optional "api" extra."""
     uvicorn, create_app, allowed_hosts_for = _load_api()
-    allowed_hosts, exposed = allowed_hosts_for(host, allow_host or [])
+    try:
+        allowed_hosts, exposed = allowed_hosts_for(host, allow_host or [])
+    except ValueError as exc:
+        err.print(f"[red]Error:[/red] {escape(str(exc))}")
+        raise typer.Exit(2) from None
     if exposed:
         err.print(
             f"[yellow]Warning:[/yellow] listening on {escape(host)} with [bold]no "

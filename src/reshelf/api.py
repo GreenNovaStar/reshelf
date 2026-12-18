@@ -9,6 +9,7 @@ This API renames and deletes files, so it is meant for the local machine only:
 """
 
 import ipaddress
+import re
 import socket
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
@@ -42,13 +43,26 @@ _GUI_MISSING = """<!doctype html><title>reshelf</title>
 <code>web/</code>, or use the API directly (see <a href="/docs">/docs</a>).</p>"""
 
 
+# A host name or IPv4 address, as it appears in a Host header without the port.
+_HOST_NAME = re.compile(r"[a-z0-9_-]+(\.[a-z0-9_-]+)*")
+
+
 def _host_value(name: str) -> str:
-    """How `name` appears in a Host header: lowercase, IPv6 in brackets, no zone id."""
+    """How `name` appears in a Host header: lowercase, IPv6 in brackets, no zone id,
+    no trailing dot. Raises ValueError for anything that isn't one plain host."""
     name = name.strip().lower().removeprefix("[").removesuffix("]").split("%")[0]
     try:
-        return f"[{name}]" if ipaddress.ip_address(name).version == 6 else name
+        address = ipaddress.ip_address(name)
     except ValueError:
+        name = name.removesuffix(".")
+        # Rejects "*" and "*.example.com" too: Starlette treats them as wildcards, and
+        # "*" turns the Host check off entirely.
+        if not _HOST_NAME.fullmatch(name):
+            raise ValueError(
+                f"{name!r} isn't a host name or address (no wildcards, ports, or spaces)."
+            ) from None
         return name
+    return f"[{address}]" if address.version == 6 else str(address)
 
 
 def allowed_hosts_for(host: str, extra: list[str]) -> tuple[list[str], bool]:
@@ -59,12 +73,21 @@ def allowed_hosts_for(host: str, extra: list[str]) -> tuple[list[str], bool]:
     drive the API. Listening on all interfaces accepts this machine's own name and
     addresses; anything else (a NAS alias, a reverse proxy) must be passed in `extra`.
     """
+    if not host.strip():
+        raise ValueError("The address to listen on can't be empty.")
     allowed = list(LOCAL_HOSTS)
 
     def add(name: str) -> None:
         value = _host_value(name)
-        if value and value not in allowed:
+        if value not in allowed:
             allowed.append(value)
+
+    def add_own(name: str) -> None:
+        # Names from the OS can't be fixed by the user, so skip any odd one instead.
+        try:
+            add(name)
+        except ValueError:
+            pass
 
     bare = host.strip().removeprefix("[").removesuffix("]")
     try:
@@ -73,14 +96,14 @@ def allowed_hosts_for(host: str, extra: list[str]) -> tuple[list[str], bool]:
         address = None
     if address is not None and address.is_unspecified:
         machine = socket.gethostname()
-        add(machine)
-        add(f"{machine}.local")
+        add_own(machine)
+        add_own(f"{machine}.local")
         try:
             infos = socket.getaddrinfo(machine, None)
         except OSError:
             infos = []
         for info in infos:
-            add(str(info[4][0]))
+            add_own(str(info[4][0]))
         exposed = True
     else:
         add(bare)
