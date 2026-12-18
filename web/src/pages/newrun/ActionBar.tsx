@@ -22,8 +22,9 @@ interface Props {
 
 type Phase =
   | { kind: 'idle' }
-  | { kind: 'confirming' }
-  | { kind: 'applying' }
+  // What the dialog showed: confirming sends exactly this, not whatever the form holds now.
+  | { kind: 'confirming'; request: ApplyRequest; plan: Plan }
+  | { kind: 'applying'; request: ApplyRequest; plan: Plan }
   // `mode` is the run's own: the form's Mode control can change after an apply.
   | { kind: 'applied'; result: ApplyResult; mode: Mode }
   | { kind: 'confirming-undo'; result: ApplyResult; mode: Mode }
@@ -39,12 +40,11 @@ export function ActionBar({ request, plan, loading, onChanged }: Props) {
   const blocked = blockedReason(plan, loading)
   const canApply = request !== null && plan !== null && blocked === null && !loading
 
-  async function apply() {
-    if (!request) return
-    setPhase({ kind: 'applying' })
+  async function apply(shown: ApplyRequest, shownPlan: Plan) {
+    setPhase({ kind: 'applying', request: shown, plan: shownPlan })
     try {
-      const result = await api.apply(request)
-      setPhase({ kind: 'applied', result, mode: request.mode ?? 'link' })
+      const result = await api.apply(shown)
+      setPhase({ kind: 'applied', result, mode: shown.mode ?? 'link' })
     } catch (e) {
       setPhase({
         kind: 'error',
@@ -96,28 +96,34 @@ export function ActionBar({ request, plan, loading, onChanged }: Props) {
         type="button"
         className="btn primary"
         disabled={!canApply || phase.kind === 'applying' || phase.kind === 'undoing'}
-        onClick={() => setPhase({ kind: 'confirming' })}
+        onClick={() => request && plan && setPhase({ kind: 'confirming', request, plan })}
       >
         {verb.action} {files(count)}
       </button>
 
-      {(phase.kind === 'confirming' || phase.kind === 'applying') && plan && (
+      {(phase.kind === 'confirming' || phase.kind === 'applying') && (
         <ConfirmDialog
-          title={`${verb.action} ${files(count)}?`}
-          confirmLabel={`${verb.action} ${files(count)}`}
+          title={`${VERB[shownMode(phase.request)].action} ${files(phase.plan.operations.length)}?`}
+          confirmLabel={`${VERB[shownMode(phase.request)].action} ${files(phase.plan.operations.length)}`}
           busy={phase.kind === 'applying'}
-          onConfirm={() => void apply()}
+          confirmDisabled={phase.kind === 'confirming' && !sameRequest(phase.request, request)}
+          onConfirm={() => void apply(phase.request, phase.plan)}
           onCancel={dismiss}
         >
           <p>
-            From <span className="mono">{plan.source_root}</span>
+            From <span className="mono">{phase.plan.source_root}</span>
             <br />
-            into <span className="mono">{plan.dest_root}</span>
+            into <span className="mono">{phase.plan.dest_root}</span>
           </p>
+          {phase.kind === 'confirming' && !sameRequest(phase.request, request) && (
+            <p className="bad" role="alert">
+              The folders or pattern changed since this preview. Cancel and check the new preview.
+            </p>
+          )}
           <p className="muted">
-            {mode === 'rename'
+            {shownMode(phase.request) === 'rename'
               ? 'Your original files will be moved into the library.'
-              : mode === 'copy'
+              : shownMode(phase.request) === 'copy'
                 ? 'Your originals stay where they are; the library gets full copies.'
                 : 'Your originals stay where they are; the library gets hardlinks to them.'}{' '}
             Every change is recorded, so you can undo this run.
@@ -142,6 +148,22 @@ export function ActionBar({ request, plan, loading, onChanged }: Props) {
         </ConfirmDialog>
       )}
     </footer>
+  )
+}
+
+function shownMode(request: ApplyRequest): Mode {
+  return request.mode ?? 'link'
+}
+
+function sameRequest(a: ApplyRequest, b: ApplyRequest | null): boolean {
+  return (
+    b !== null &&
+    a.source === b.source &&
+    a.dest === b.dest &&
+    a.pattern === b.pattern &&
+    (a.regex ?? false) === (b.regex ?? false) &&
+    (a.preset ?? 'plex') === (b.preset ?? 'plex') &&
+    shownMode(a) === shownMode(b)
   )
 }
 

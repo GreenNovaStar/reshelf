@@ -117,6 +117,31 @@ describe('ActionBar', () => {
     },
   )
 
+  it('applies exactly what the dialog showed, and refuses if the inputs changed', async () => {
+    const { calls } = fakeApi({ 'POST /apply': { run_id: 4, done: 3, ok: true, error: null } })
+    const onChanged = vi.fn()
+    const user = userEvent.setup()
+    const bar = (request: ApplyRequest, loading = false) => (
+      <ActionBar request={request} plan={samplePlan()} loading={loading} onChanged={onChanged} />
+    )
+    const { rerender } = render(bar(REQUEST))
+    await user.click(screen.getByRole('button', { name: 'Link 3 files' }))
+
+    // The source changes while the dialog is open: the preview reloads.
+    const edited = { ...REQUEST, source: 'D:\\Elsewhere' }
+    rerender(bar(edited, true))
+    expect(inDialog('Link 3 files')).toBeDisabled()
+    expect(screen.getByRole('alertdialog')).toHaveTextContent('The folders or pattern changed')
+    rerender(bar(edited))
+    expect(inDialog('Link 3 files')).toBeDisabled()
+
+    // Back to what was previewed (a new but equal object): confirming works and sends it.
+    rerender(bar({ ...REQUEST }))
+    await user.click(inDialog('Link 3 files'))
+    expect(await screen.findByText('Run 4: 3 files linked.')).toBeInTheDocument()
+    expect(calls).toEqual([{ method: 'POST', url: '/apply', body: REQUEST }])
+  })
+
   it('reports kept files after undo', async () => {
     fakeApi({
       'POST /apply': { run_id: 4, done: 3, ok: true, error: null },
