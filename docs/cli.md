@@ -155,15 +155,16 @@ If the port is busy, it exits with code 1 and suggests opening the existing addr
 ## serve
 
 ```bash
-reshelf serve [--host ADDRESS] [--port PORT] [--journal PATH]
+reshelf serve [--host ADDRESS] [--port PORT] [--allow-host NAME]... [--journal PATH]
 ```
 
 Starts the [HTTP API](api.md), and serves the GUI at `/`. Use this instead of `gui` when you don't want a browser opened, or want to choose the address. Needs the `api` extra (`uv tool install "reshelf[api] @ git+https://github.com/GreenNovaStar/reshelf"`; see [installation](../README.md#installation)).
 
 | Option | Default | Description |
 |---|---|---|
-| `--host` | `127.0.0.1` | Address to listen on. Anything other than `127.0.0.1`/`localhost` exposes the API to your network **without authentication**, and reshelf prints a warning. |
+| `--host` | `127.0.0.1` | Address to listen on. Anything other than a loopback address (`127.0.0.1`, `::1`, `localhost`) exposes the API to your network **without authentication**, and reshelf prints a warning listing the host names it accepts. |
 | `--port` | `8765` | Port to listen on. `0` picks a free port (shown in the startup log). |
+| `--allow-host` | none | Another name or address clients may use in the URL, e.g. `nas.lan` or a reverse proxy's name. Repeat it for several. The local names, the `--host` address, and (for `0.0.0.0`/`::`) this machine's own name and addresses are always accepted. |
 
 Stop it with Ctrl+C.
 

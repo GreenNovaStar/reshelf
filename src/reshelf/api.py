@@ -8,6 +8,8 @@ This API renames and deletes files, so it is meant for the local machine only:
   from another site, since routes without a body (undo) can be sent by a plain form.
 """
 
+import ipaddress
+import socket
 from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from pathlib import Path
@@ -29,7 +31,8 @@ from reshelf.planner import Plan, SourceFolderError, plan_from_spec
 from reshelf.presets import PRESETS, UnknownPresetError
 from reshelf.undo import UndoError, find_run, undo_run
 
-LOCAL_HOSTS = ["127.0.0.1", "localhost"]
+# Host header values, as Starlette parses them (IPv6 keeps its brackets).
+LOCAL_HOSTS = ["127.0.0.1", "localhost", "[::1]"]
 SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # Built GUI (web/ compiled by `npm run build`), shipped inside the package.
 WEB_DIR = Path(__file__).parent / "web"
@@ -37,6 +40,54 @@ WEB_DIR = Path(__file__).parent / "web"
 _GUI_MISSING = """<!doctype html><title>reshelf</title>
 <p>The reshelf GUI hasn't been built. Run <code>npm install && npm run build</code> in
 <code>web/</code>, or use the API directly (see <a href="/docs">/docs</a>).</p>"""
+
+
+def _host_value(name: str) -> str:
+    """How `name` appears in a Host header: lowercase, IPv6 in brackets, no zone id."""
+    name = name.strip().lower().removeprefix("[").removesuffix("]").split("%")[0]
+    try:
+        return f"[{name}]" if ipaddress.ip_address(name).version == 6 else name
+    except ValueError:
+        return name
+
+
+def allowed_hosts_for(host: str, extra: list[str]) -> tuple[list[str], bool]:
+    """The Host headers to accept when listening on `host`, and whether other machines
+    can reach the server.
+
+    Never returns "*": accepting any Host would let a DNS-rebinding page on any domain
+    drive the API. Listening on all interfaces accepts this machine's own name and
+    addresses; anything else (a NAS alias, a reverse proxy) must be passed in `extra`.
+    """
+    allowed = list(LOCAL_HOSTS)
+
+    def add(name: str) -> None:
+        value = _host_value(name)
+        if value and value not in allowed:
+            allowed.append(value)
+
+    bare = host.strip().removeprefix("[").removesuffix("]")
+    try:
+        address = ipaddress.ip_address(bare)
+    except ValueError:
+        address = None
+    if address is not None and address.is_unspecified:
+        machine = socket.gethostname()
+        add(machine)
+        add(f"{machine}.local")
+        try:
+            infos = socket.getaddrinfo(machine, None)
+        except OSError:
+            infos = []
+        for info in infos:
+            add(str(info[4][0]))
+        exposed = True
+    else:
+        add(bare)
+        exposed = bare.lower() != "localhost" and not (address is not None and address.is_loopback)
+    for name in extra:
+        add(name)
+    return allowed, exposed
 
 
 def is_cross_site(request: Request) -> bool:

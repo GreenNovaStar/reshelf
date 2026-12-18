@@ -6,7 +6,7 @@ import pytest
 from fastapi.testclient import TestClient
 from typer.testing import CliRunner
 
-from reshelf.api import create_app
+from reshelf.api import allowed_hosts_for, create_app
 from reshelf.cli import app as cli_app
 
 PATTERN = "{show}.S{season}E{episode}*"
@@ -161,12 +161,71 @@ def test_serve_without_api_extra(monkeypatch: pytest.MonkeyPatch) -> None:
     )
 
 
+LOCAL = ["127.0.0.1", "localhost", "[::1]"]
+
+
 @pytest.mark.parametrize(
-    ("host", "allowed", "warns"),
-    [("127.0.0.1", ["127.0.0.1", "localhost"], False), ("0.0.0.0", ["*"], True)],
+    ("host", "extra", "allowed", "exposed"),
+    [
+        ("127.0.0.1", [], LOCAL, False),
+        ("localhost", [], LOCAL, False),
+        ("::1", [], LOCAL, False),
+        ("127.0.0.2", [], [*LOCAL, "127.0.0.2"], False),
+        ("192.168.1.5", [], [*LOCAL, "192.168.1.5"], True),
+        ("fe80::1", [], [*LOCAL, "[fe80::1]"], True),
+        ("127.0.0.1", ["NAS.lan", "10.0.0.2"], [*LOCAL, "nas.lan", "10.0.0.2"], False),
+        ("my-pc", [], [*LOCAL, "my-pc"], True),
+    ],
+)
+def test_allowed_hosts_for(host: str, extra: list[str], allowed: list[str], exposed: bool) -> None:
+    assert allowed_hosts_for(host, extra) == (allowed, exposed)
+
+
+@pytest.mark.parametrize("host", ["0.0.0.0", "::"])
+def test_allowed_hosts_for_all_interfaces_never_allows_any_host(
+    host: str, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    import socket
+
+    monkeypatch.setattr(socket, "gethostname", lambda: "My-PC")
+    monkeypatch.setattr(
+        socket,
+        "getaddrinfo",
+        lambda name, port: [
+            (0, 0, 0, "", ("192.168.1.5", 0)),
+            (0, 0, 0, "", ("fe80::1%3", 0, 0, 3)),
+        ],
+    )
+    allowed, exposed = allowed_hosts_for(host, [])
+    assert exposed
+    assert "*" not in allowed
+    assert allowed == [*LOCAL, "my-pc", "my-pc.local", "192.168.1.5", "[fe80::1]"]
+
+
+def test_all_interfaces_still_blocks_dns_rebinding(tmp_path: Path, src: Path) -> None:
+    allowed, _ = allowed_hosts_for("0.0.0.0", [])
+    client = TestClient(
+        create_app(tmp_path / "j.db", allowed_hosts=allowed), base_url="http://evil.example"
+    )
+    assert client.post("/apply", json=body(src, tmp_path)).status_code == 400
+    assert not (tmp_path / "lib").exists()
+
+
+@pytest.mark.parametrize(
+    ("args", "allowed", "warns"),
+    [
+        (["--host", "127.0.0.1"], LOCAL, False),
+        (["--host", "::1"], LOCAL, False),
+        (["--host", "192.168.1.5"], [*LOCAL, "192.168.1.5"], True),
+        (["--host", "127.0.0.1", "--allow-host", "nas.lan"], [*LOCAL, "nas.lan"], False),
+    ],
 )
 def test_serve_host_rules(
-    monkeypatch: pytest.MonkeyPatch, tmp_path: Path, host: str, allowed: list[str], warns: bool
+    monkeypatch: pytest.MonkeyPatch,
+    tmp_path: Path,
+    args: list[str],
+    allowed: list[str],
+    warns: bool,
 ) -> None:
     import uvicorn
 
@@ -184,10 +243,10 @@ def test_serve_host_rules(
         ),
     )
     result = CliRunner().invoke(
-        cli_app, ["serve", "--host", host, "--port", "0", "--journal", str(tmp_path / "j.db")]
+        cli_app, ["serve", *args, "--port", "0", "--journal", str(tmp_path / "j.db")]
     )
     assert result.exit_code == 0, result.output
-    assert calls["host"] == host and calls["port"] == 0
+    assert calls["host"] == args[1] and calls["port"] == 0
     assert calls["allowed"] == allowed
     assert calls["path"] == tmp_path / "j.db"
     assert ("Warning" in result.output) is warns

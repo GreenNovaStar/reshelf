@@ -222,18 +222,26 @@ def history(journal: JournalOpt = None) -> None:
 def serve(
     host: Annotated[str, typer.Option(help="Address to listen on.")] = "127.0.0.1",
     port: Annotated[int, typer.Option(help="Port to listen on (0 picks a free one).")] = 8765,
+    allow_host: Annotated[
+        list[str] | None,
+        typer.Option(
+            metavar="NAME",
+            help="Another name or address clients may use to reach this server "
+            "(repeatable). This machine's own name and addresses are allowed already.",
+        ),
+    ] = None,
     journal: JournalOpt = None,
 ) -> None:
     """Run the local HTTP API and GUI. Needs the optional "api" extra."""
-    uvicorn, create_app, local_hosts = _load_api()
-    allowed_hosts = local_hosts
-    if host not in local_hosts:
-        # Reached by other machines, so their Host headers must be accepted too.
-        allowed_hosts = ["*"]
+    uvicorn, create_app, allowed_hosts_for = _load_api()
+    allowed_hosts, exposed = allowed_hosts_for(host, allow_host or [])
+    if exposed:
         err.print(
-            f"[yellow]Warning:[/yellow] listening on {escape(host)}. Anyone who can reach this "
-            "address can rename and delete files in folders you can access."
+            f"[yellow]Warning:[/yellow] listening on {escape(host)} with [bold]no "
+            "authentication[/bold]. Anyone who can reach this address can rename and delete "
+            "files in folders you can access."
         )
+        err.print(f"Accepted host names: {escape(', '.join(allowed_hosts))}", soft_wrap=True)
     uvicorn.run(
         create_app(_journal_path(journal), allowed_hosts=allowed_hosts), host=host, port=port
     )
@@ -277,18 +285,18 @@ def _open_when_started(server: Any, url: str, timeout: float = 15.0) -> None:
         webbrowser.open(url)
 
 
-def _load_api() -> tuple[Any, Any, list[str]]:
+def _load_api() -> tuple[Any, Any, Any]:
     try:
         import uvicorn
 
-        from reshelf.api import LOCAL_HOSTS, create_app
+        from reshelf.api import allowed_hosts_for, create_app
     except ImportError:
         # Not a bare `pip install reshelf[api]`: reshelf isn't on PyPI, so that name could
         # resolve to someone else's package.
         err.print("[red]Error:[/red] The API needs the api extra. Install it with:")
         err.print(f'  uv tool install "{escape(API_INSTALL)}"', soft_wrap=True)
         raise typer.Exit(1) from None
-    return uvicorn, create_app, LOCAL_HOSTS
+    return uvicorn, create_app, allowed_hosts_for
 
 
 def _local_time(iso: str) -> str:
