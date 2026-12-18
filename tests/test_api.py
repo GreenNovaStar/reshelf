@@ -156,7 +156,9 @@ def test_serve_without_api_extra(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setitem(sys.modules, "uvicorn", None)
     result = CliRunner().invoke(cli_app, ["serve"])
     assert result.exit_code == 1
-    assert "pip install 'reshelf[api]'" in result.output
+    assert 'uv tool install "reshelf[api] @ git+https://github.com/GreenNovaStar/reshelf"' in (
+        result.output
+    )
 
 
 @pytest.mark.parametrize(

@@ -4,7 +4,7 @@ reshelf has a web GUI that runs locally in your browser. It does everything the 
 
 ## Starting it
 
-The GUI is served by reshelf's local server, which needs the `api` extra (see [installation](../README.md#installation), e.g. `uv tool install "reshelf[api]"`).
+The GUI is served by reshelf's local server, which needs the `api` extra (see [installation](../README.md#installation), e.g. `uv tool install "reshelf[api] @ git+https://github.com/GreenNovaStar/reshelf"`).
 
 ```bash
 reshelf gui

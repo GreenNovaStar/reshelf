@@ -1,14 +1,6 @@
 # Releasing
 
-Releases are published to [PyPI](https://pypi.org/project/reshelf/) by GitHub Actions when a `v*` tag is pushed. No API token is stored anywhere: the [release workflow](../.github/workflows/release.yml) uses PyPI [trusted publishing](https://docs.pypi.org/trusted-publishers/).
-
-## One-time setup
-
-1. On PyPI, add a trusted publisher for the `reshelf` project (before the first release, add it as a *pending* publisher under **Your account → Publishing**):
-   - Owner: `GreenNovaStar`, repository: `reshelf`
-   - Workflow: `release.yml`
-   - Environment: `pypi`
-2. On GitHub, create the `pypi` environment (**Settings → Environments**). Adding yourself as a required reviewer makes every publish wait for your approval.
+reshelf is distributed from GitHub, not PyPI. When a `v*` tag is pushed, the [release workflow](../.github/workflows/release.yml) builds the package and attaches it to a [GitHub release](https://github.com/GreenNovaStar/reshelf/releases). Users install from the repository (see [installation](../README.md#installation)), so no publishing account or token is needed.
 
 ## Cutting a release
 
@@ -30,7 +22,6 @@ The workflow then:
 1. runs the full [CI](../.github/workflows/ci.yml) on the tagged commit,
 2. checks that the tag matches the `pyproject.toml` version and that `CHANGELOG.md` has an entry for it,
 3. builds the wheel and sdist (the GUI is already built and committed in `src/reshelf/web/`),
-4. publishes them to PyPI,
-5. creates a GitHub release with the same files and that version's changelog entry as the notes.
+4. creates a GitHub release with those files and that version's changelog entry as the notes.
 
-If any step fails, nothing after it runs. A version can't be uploaded to PyPI twice, so if publishing fails after the upload started, fix the problem and release the next patch version.
+If any step fails, nothing after it runs. After fixing the problem, delete the tag (`git push origin :v0.2.0`, then `git tag -d v0.2.0`) and tag the fixed commit.

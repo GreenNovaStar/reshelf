@@ -44,23 +44,9 @@ jobs:
             dist/
             release-notes.md
 
-  publish:
-    needs: build
-    runs-on: ubuntu-latest
-    # Trusted publishing: PyPI accepts this job's OIDC token, so no API token is stored.
-    environment:
-      name: pypi
-      url: https://pypi.org/project/reshelf/
-    permissions:
-      id-token: write
-    steps:
-      - uses: actions/download-artifact@v8
-        with:
-          name: dist
-      - uses: pypa/gh-action-pypi-publish@v1.14.3
-
+  # reshelf isn't on PyPI; the GitHub release is the only place builds are published.
   github-release:
-    needs: publish
+    needs: build
     runs-on: ubuntu-latest
     permissions:
       contents: write

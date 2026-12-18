@@ -30,6 +30,8 @@ app = typer.Typer(
 console = Console()
 err = Console(stderr=True)
 
+API_INSTALL = "reshelf[api] @ git+https://github.com/GreenNovaStar/reshelf"
+
 SourceArg = Annotated[
     Path,
     typer.Argument(help="Folder containing your current files.", exists=True, file_okay=False),
@@ -281,7 +283,10 @@ def _load_api() -> tuple[Any, Any, list[str]]:
 
         from reshelf.api import LOCAL_HOSTS, create_app
     except ImportError:
-        err.print("[red]Error:[/red] The API needs extra packages: pip install 'reshelf\\[api]'")
+        # Not a bare `pip install reshelf[api]`: reshelf isn't on PyPI, so that name could
+        # resolve to someone else's package.
+        err.print("[red]Error:[/red] The API needs the api extra. Install it with:")
+        err.print(f'  uv tool install "{escape(API_INSTALL)}"', soft_wrap=True)
         raise typer.Exit(1) from None
     return uvicorn, create_app, LOCAL_HOSTS
 
