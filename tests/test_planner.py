@@ -115,7 +115,7 @@ def test_long_target_paths_are_warned(tmp_path: Path) -> None:
     touch(src, "Lost.S01E01.mkv")
     plan = build_plan(src, tmp_path / ("d" * 120) / ("e" * 120), PATTERN, PLEX)
     assert plan.ok
-    assert len(plan.warnings) == 1 and "over the Windows limit" in plan.warnings[0]
+    assert len(plan.warnings) == 1 and "can't open paths of 260 or more" in plan.warnings[0]
 
 
 def test_scan_is_sorted_and_honours_exclude(tmp_path: Path) -> None:

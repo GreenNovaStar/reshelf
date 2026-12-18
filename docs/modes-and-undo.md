@@ -43,7 +43,7 @@ Files are moved into the library. Folders left empty in the source are **not** d
 Every `apply` is recorded as a **run** in a SQLite database:
 
 - Default location: `~/.reshelf/journal.db` (on Windows, `C:\Users\<you>\.reshelf\journal.db`).
-- Override with `--journal <path>` or the `RESHELF_JOURNAL` environment variable. This works for `apply`, `undo`, `history`, and `serve`. Use the same journal for undo that you used for apply.
+- Override with `--journal <path>` or the `RESHELF_JOURNAL` environment variable. This works for `apply`, `undo`, `history`, `serve`, and `gui`. Use the same journal for undo that you used for apply.
 
 For each run, the journal stores the mode, source and destination folders, preset, pattern, and status. It also stores every operation (source path, target path, state) and every folder the run created.
 

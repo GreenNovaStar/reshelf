@@ -160,8 +160,8 @@ def build_plan(source_root: Path, dest_root: Path, pattern: Pattern, preset: Pre
             continue
         if len(str(op.target)) >= MAX_PATH:
             plan.warnings.append(
-                f"Path is {len(str(op.target))} characters, over the Windows limit of "
-                f"{MAX_PATH}: {op.target}"
+                f"Path is {len(str(op.target))} characters; many Windows programs can't "
+                f"open paths of {MAX_PATH} or more: {op.target}"
             )
         plan.operations.append(op)
 

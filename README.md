@@ -41,6 +41,8 @@ uv tool install "reshelf[api] @ git+https://github.com/GreenNovaStar/reshelf"
 
 With pip: `pip install "reshelf[api] @ git+https://github.com/GreenNovaStar/reshelf"`. To pin a release, add its tag, e.g. `...reshelf@v0.1.0`; see [releases](https://github.com/GreenNovaStar/reshelf/releases).
 
+To upgrade, or to add the GUI to an existing install, rerun the `[api]` command with `--force`. To remove it, run `uv tool uninstall reshelf`. With pip, use `pip install --upgrade "reshelf[api] @ git+https://github.com/GreenNovaStar/reshelf"` and `pip uninstall reshelf`. Your journal in `~/.reshelf` (your run history and undo data) is kept either way.
+
 To run the latest code from a clone instead: `uv sync`, then `uv run reshelf ...` (see [Development](#development)).
 
 ![The reshelf GUI](docs/images/gui-new-run.png)

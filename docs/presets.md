@@ -36,7 +36,7 @@ Details:
 - **Season 0** becomes `Season 00`, which all three servers treat as Specials.
 - **No season in the pattern** means season 1.
 - **Multi-episode ranges** are only written when `episode_end` is greater than `episode`. Otherwise just the first episode is used.
-- The **extension** is kept but lowercased: `.MKV` becomes `.mkv`.
+- The video's **extension** is kept but lowercased: `.MKV` becomes `.mkv`. Subtitle and `.nfo` endings are kept as they are (see [companion files](#companion-files)).
 
 ## Movies
 

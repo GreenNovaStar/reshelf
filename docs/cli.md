@@ -62,7 +62,7 @@ The output has these sections:
 - **From / To table**: every planned operation. Companion files (subtitles, `.nfo`) are shown dimmed.
 - **Conflicts**: targets that would collide or already exist, with the source files involved.
 - **Didn't match the pattern**: videos the pattern didn't match. These are left alone.
-- **Warnings**: e.g. paths over 260 characters.
+- **Warnings**: e.g. paths of 260 characters or more.
 - **Summary line**.
 
 | Exit code | Meaning |
