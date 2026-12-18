@@ -141,3 +141,20 @@ def test_subject_without_match() -> None:
     p = compile_pattern("{show}.S{season}E{episode}")
     assert p.subject(PurePath("dir/holiday.mp4")) == "holiday"
     assert p.match_details(PurePath("dir/holiday.mp4")) is None
+
+
+def test_regex_number_field_with_non_digits_does_not_match() -> None:
+    p = compile_pattern(r"(?P<show>.+)\.S(?P<season>\w+)E(?P<episode>\d+)", regex=True)
+    assert p.match(PurePath("Show.SxxE01.mkv")) is None
+    assert p.match(PurePath("Show.S02E01.mkv")) == MediaInfo(
+        kind="episode", show="Show", season=2, episode=1
+    )
+
+
+def test_regex_empty_number_capture_counts_as_missing() -> None:
+    p = compile_pattern(r"(?P<show>.+)\.S(?P<season>\d*)E(?P<episode>\d+)", regex=True)
+    assert p.match(PurePath("Show.SE01.mkv")) == MediaInfo(
+        kind="episode", show="Show", season=1, episode=1
+    )
+    details = p.match_details(PurePath("Show.SE01.mkv"))
+    assert details is not None and details.spans.keys() == {"show", "episode"}

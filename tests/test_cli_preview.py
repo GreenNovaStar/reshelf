@@ -140,3 +140,27 @@ def test_main_survives_console_that_cannot_encode_file_names(
     assert exc.value.code == 0
     stdout.flush()
     assert b"??.S01E01.mkv" in stdout.buffer.getvalue()
+
+
+def test_preview_regex_with_non_numeric_number_field_does_not_crash(tmp_path: Path) -> None:
+    src = tmp_path / "src"
+    src.mkdir()
+    (src / "Show.SxxE01.mkv").write_text("v", encoding="utf-8")
+    (src / "Show.S01E02.mkv").write_text("v", encoding="utf-8")
+    result = CliRunner().invoke(
+        app,
+        [
+            "preview",
+            str(src),
+            "--dest",
+            str(tmp_path / "lib"),
+            "--regex",
+            "--pattern",
+            r"(?P<show>.+)\.S(?P<season>\w+)E(?P<episode>\d+)",
+        ],
+        env={"COLUMNS": "200"},
+    )
+    assert result.exception is None or isinstance(result.exception, SystemExit), result.exception
+    assert result.exit_code == 0, result.output
+    assert "Show - s01e02.mkv" in result.output
+    assert "Show.SxxE01.mkv" in result.output  # listed as not matching

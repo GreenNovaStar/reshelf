@@ -72,6 +72,12 @@ class Pattern:
         fields: dict[str, str | int] = {}
         for name, raw in values.items():
             if name in NUMBER_FIELDS:
+                if not raw:
+                    # An empty optional capture, e.g. (?P<season>\d*), is a missing field.
+                    continue
+                if not raw.isdigit():
+                    # User regexes can capture anything; "Sxx" isn't a season number.
+                    return None
                 fields[name] = int(raw)
             else:
                 text = clean_text(raw)
@@ -83,7 +89,7 @@ class Pattern:
             fields.setdefault("season", 1)
         elif "title" not in fields:
             return None
-        spans = {name: m.span(name) for name in values if name in fields}
+        spans = {name: m.span(name) for name, raw in values.items() if raw and name in fields}
         return PatternMatch(
             info=MediaInfo(kind=self.kind, **fields),  # type: ignore[arg-type]
             subject=subject,

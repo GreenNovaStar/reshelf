@@ -104,6 +104,7 @@ Differences from templates:
 - Matching is still case-insensitive, and still compares against the name without its extension (or the relative path, if the regex contains `/`).
 - Optional groups that don't participate in a match are simply missing. For example, `(?P<title>[^(]+?)(?: \((?P<year>\d{4})\))?$` matches both `Heat (1995)` and `Heat`.
 - If an episode match has no `show` or `episode` value (or a movie match has no `title`), the file counts as unmatched.
+- Number fields (`season`, `episode`, `episode_end`, `year`) must capture digits. An empty capture counts as missing, so `S(?P<season>\d*)E` on `Show.SE03` gives season 1. A capture with anything else in it (`Sxx`) makes the file unmatched.
 
 Quote regexes in your shell: single quotes in bash/zsh, single or double quotes in PowerShell.
 

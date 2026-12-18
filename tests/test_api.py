@@ -314,3 +314,17 @@ def test_same_origin_and_non_browser_undo_works(
 def test_cross_site_reads_are_not_blocked(client: TestClient) -> None:
     # GETs change nothing, and without CORS headers other sites can't read the response.
     assert client.get("/presets", headers={"sec-fetch-site": "cross-site"}).status_code == 200
+
+
+def test_preview_regex_with_non_numeric_number_field_is_not_500(
+    client: TestClient, src: Path, tmp_path: Path
+) -> None:
+    (src / "Lost.SxxE02.mkv").write_text("video", encoding="utf-8")
+    response = client.post(
+        "/preview",
+        json=body(
+            src, tmp_path, regex=True, pattern=r"(?P<show>.+)\.S(?P<season>\w+)E(?P<episode>\d+)"
+        ),
+    )
+    assert response.status_code == 200
+    assert [Path(u["path"]).name for u in response.json()["unmatched"]] == ["Lost.SxxE02.mkv"]
