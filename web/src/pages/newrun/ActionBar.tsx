@@ -24,9 +24,10 @@ type Phase =
   | { kind: 'idle' }
   | { kind: 'confirming' }
   | { kind: 'applying' }
-  | { kind: 'applied'; result: ApplyResult }
-  | { kind: 'confirming-undo'; result: ApplyResult }
-  | { kind: 'undoing'; result: ApplyResult }
+  // `mode` is the run's own: the form's Mode control can change after an apply.
+  | { kind: 'applied'; result: ApplyResult; mode: Mode }
+  | { kind: 'confirming-undo'; result: ApplyResult; mode: Mode }
+  | { kind: 'undoing'; result: ApplyResult; mode: Mode }
   | { kind: 'undone'; result: UndoResult }
   | { kind: 'error'; message: string }
 
@@ -43,7 +44,7 @@ export function ActionBar({ request, plan, loading, onChanged }: Props) {
     setPhase({ kind: 'applying' })
     try {
       const result = await api.apply(request)
-      setPhase({ kind: 'applied', result })
+      setPhase({ kind: 'applied', result, mode: request.mode ?? 'link' })
     } catch (e) {
       setPhase({
         kind: 'error',
@@ -54,8 +55,8 @@ export function ActionBar({ request, plan, loading, onChanged }: Props) {
     }
   }
 
-  async function undo(result: ApplyResult) {
-    setPhase({ kind: 'undoing', result })
+  async function undo(result: ApplyResult, runMode: Mode) {
+    setPhase({ kind: 'undoing', result, mode: runMode })
     try {
       setPhase({ kind: 'undone', result: await api.undo(result.run_id) })
     } catch (e) {
@@ -73,7 +74,7 @@ export function ActionBar({ request, plan, loading, onChanged }: Props) {
   return (
     <footer className="action-bar">
       <div className="msg">
-        <Message phase={phase} blocked={blocked} verb={verb} onDismiss={dismiss} />
+        <Message phase={phase} blocked={blocked} onDismiss={dismiss} />
       </div>
       {(phase.kind === 'applied' || phase.kind === 'confirming-undo') && (
         <>
@@ -83,7 +84,9 @@ export function ActionBar({ request, plan, loading, onChanged }: Props) {
           <button
             type="button"
             className="btn danger"
-            onClick={() => setPhase({ kind: 'confirming-undo', result: phase.result })}
+            onClick={() =>
+              setPhase({ kind: 'confirming-undo', result: phase.result, mode: phase.mode })
+            }
           >
             {phase.result.ok ? 'Undo' : 'Undo what was done'}
           </button>
@@ -127,11 +130,11 @@ export function ActionBar({ request, plan, loading, onChanged }: Props) {
           confirmLabel="Undo"
           danger
           busy={phase.kind === 'undoing'}
-          onConfirm={() => void undo(phase.result)}
-          onCancel={() => setPhase({ kind: 'applied', result: phase.result })}
+          onConfirm={() => void undo(phase.result, phase.mode)}
+          onCancel={() => setPhase({ kind: 'applied', result: phase.result, mode: phase.mode })}
         >
           <p>
-            {mode === 'rename'
+            {phase.mode === 'rename'
               ? 'Files will be moved back to where they were.'
               : 'The files this run created in the library will be removed. Your originals are not touched.'}{' '}
             Anything that changed since the run is kept and reported.
@@ -145,12 +148,10 @@ export function ActionBar({ request, plan, loading, onChanged }: Props) {
 function Message({
   phase,
   blocked,
-  verb,
   onDismiss,
 }: {
   phase: Phase
   blocked: Blocked | null
-  verb: { action: string; past: string }
   onDismiss: () => void
 }) {
   switch (phase.kind) {
@@ -159,7 +160,7 @@ function Message({
     case 'undoing':
       return phase.result.ok ? (
         <div className="banner ok-banner" role="status">
-          Run {phase.result.run_id}: {files(phase.result.done)} {verb.past}.
+          Run {phase.result.run_id}: {files(phase.result.done)} {VERB[phase.mode].past}.
         </div>
       ) : (
         <div className="banner bad-banner" role="alert">

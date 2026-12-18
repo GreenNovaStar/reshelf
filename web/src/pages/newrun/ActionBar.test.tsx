@@ -81,6 +81,42 @@ describe('ActionBar', () => {
     expect(onChanged).toHaveBeenCalledTimes(2)
   })
 
+  it.each([
+    ['link', 'rename', 'Link 3 files', '3 files linked', 'Your originals are not touched'],
+    ['rename', 'link', 'Move 3 files', '3 files moved', 'moved back to where they were'],
+  ] as const)(
+    'keeps describing a %s run after the form switches to %s',
+    async (applied, switchedTo, button, banner, undoText) => {
+      fakeApi({ 'POST /apply': { run_id: 4, done: 3, ok: true, error: null } })
+      const onChanged = vi.fn()
+      const user = userEvent.setup()
+      const { rerender } = render(
+        <ActionBar
+          request={{ ...REQUEST, mode: applied }}
+          plan={samplePlan()}
+          loading={false}
+          onChanged={onChanged}
+        />,
+      )
+      await user.click(screen.getByRole('button', { name: button }))
+      await user.click(inDialog(button))
+      expect(await screen.findByText(`Run 4: ${banner}.`)).toBeInTheDocument()
+
+      // The Mode control stays usable after an apply.
+      rerender(
+        <ActionBar
+          request={{ ...REQUEST, mode: switchedTo }}
+          plan={samplePlan()}
+          loading={false}
+          onChanged={onChanged}
+        />,
+      )
+      expect(screen.getByText(`Run 4: ${banner}.`)).toBeInTheDocument()
+      await user.click(screen.getByRole('button', { name: 'Undo' }))
+      expect(screen.getByRole('alertdialog')).toHaveTextContent(undoText)
+    },
+  )
+
   it('reports kept files after undo', async () => {
     fakeApi({
       'POST /apply': { run_id: 4, done: 3, ok: true, error: null },
