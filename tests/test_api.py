@@ -198,3 +198,60 @@ def test_serve_help_names_the_api_extra() -> None:
     for args in (["--help"], ["serve", "--help"]):
         result = CliRunner().invoke(cli_app, args, env={"COLUMNS": "200"})
         assert 'Needs the optional "api" extra.' in result.output
+
+
+def applied_run(client: TestClient, src: Path, tmp_path: Path) -> Path:
+    assert client.post("/apply", json=body(src, tmp_path)).json()["ok"]
+    return tmp_path / "lib" / "Lost" / "Season 01" / "Lost - s01e01.mkv"
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        # A hidden form on another site: no body, so the JSON content-type check never runs.
+        {"origin": "http://evil.example", "content-type": "application/x-www-form-urlencoded"},
+        {"sec-fetch-site": "cross-site"},
+        {"sec-fetch-site": "same-site", "origin": "http://other.localhost:8765"},
+        {"origin": "null"},
+        {"origin": "http://127.0.0.1:9999"},
+    ],
+)
+def test_cross_site_undo_is_rejected(
+    client: TestClient, src: Path, tmp_path: Path, headers: dict[str, str]
+) -> None:
+    target = applied_run(client, src, tmp_path)
+    response = client.post("/runs/1/undo", headers=headers)
+    assert response.status_code == 403
+    assert target.exists()
+    assert client.get("/runs/1").json()["status"] == "applied"
+
+
+def test_cross_site_apply_is_rejected(client: TestClient, src: Path, tmp_path: Path) -> None:
+    response = client.post(
+        "/apply", json=body(src, tmp_path), headers={"sec-fetch-site": "cross-site"}
+    )
+    assert response.status_code == 403
+    assert not (tmp_path / "lib").exists()
+
+
+@pytest.mark.parametrize(
+    "headers",
+    [
+        {},  # curl, scripts, and other non-browser clients
+        {"origin": "http://127.0.0.1", "sec-fetch-site": "same-origin"},  # the served GUI
+        {"origin": "http://127.0.0.1"},
+        {"sec-fetch-site": "none"},  # typed into the address bar / bookmarks
+    ],
+)
+def test_same_origin_and_non_browser_undo_works(
+    client: TestClient, src: Path, tmp_path: Path, headers: dict[str, str]
+) -> None:
+    target = applied_run(client, src, tmp_path)
+    response = client.post("/runs/1/undo", headers=headers)
+    assert response.status_code == 200
+    assert not target.exists()
+
+
+def test_cross_site_reads_are_not_blocked(client: TestClient) -> None:
+    # GETs change nothing, and without CORS headers other sites can't read the response.
+    assert client.get("/presets", headers={"sec-fetch-site": "cross-site"}).status_code == 200

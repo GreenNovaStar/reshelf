@@ -29,7 +29,7 @@ The API shares the journal with the CLI (same `--journal` / `RESHELF_JOURNAL` ru
 |---|---|
 | 200 | Success. Check `ok` in apply/undo responses: the request succeeded, but some files may have failed or been kept. |
 | 400 | Bad input (invalid pattern, unknown preset, missing source folder), or a non-local `Host` header |
-| 403 | Folder can't be read (`/fs/list`) |
+| 403 | Folder can't be read (`/fs/list`), or a cross-site request tried to change something (see [Security](#security)) |
 | 404 | Run or folder doesn't exist |
 | 409 | Plan has conflicts (apply), or run is already undone (undo) |
 | 422 | Request body is malformed (missing field, wrong type, unknown mode, wrong content type) |
@@ -273,6 +273,7 @@ This API can create, move, and delete files anywhere the user running it can, an
 - **Listens on `127.0.0.1` only** by default, so other machines can't reach it.
 - **Rejects requests whose `Host` header isn't `127.0.0.1` or `localhost`** (`400 Invalid host header`). This blocks DNS rebinding, where a malicious website points its own domain at `127.0.0.1` to get around the browser's same-origin rules.
 - **Requires `Content-Type: application/json`** and sends **no CORS headers**. A web page you visit can only send cross-site requests with types like `text/plain` (rejected with 422), or it must ask permission first via a CORS preflight, which the API never grants. So websites can't drive it from your browser.
+- **Refuses changes from other sites** (`403`). Routes without a body, like undo, could otherwise be sent by a plain HTML form on any website. So every request other than `GET`/`HEAD` is refused when the browser marks it as cross-site (`Sec-Fetch-Site`), or when its `Origin` isn't this server. Clients outside a browser, like curl or scripts, send neither header and aren't affected.
 
 If you start it with `--host 0.0.0.0` (or any non-local address), the `Host` check is turned off so other machines can connect, and **anyone on your network can rename and delete your files**. reshelf prints a warning. Only do this on a network you trust, or put it behind something that adds authentication.
 

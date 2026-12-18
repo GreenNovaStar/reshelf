@@ -3,15 +3,19 @@
 This API renames and deletes files, so it is meant for the local machine only:
 - requests must carry a localhost Host header, which blocks DNS-rebinding pages;
 - JSON bodies require Content-Type: application/json (FastAPI's default), and no
-  CORS headers are sent, so other websites can't post to it from a browser.
+  CORS headers are sent, so other websites can't read its responses;
+- requests that change something are refused when the browser marks them as coming
+  from another site, since routes without a body (undo) can be sent by a plain form.
 """
 
+from collections.abc import Awaitable, Callable
 from dataclasses import asdict
 from pathlib import Path
 from typing import Any
+from urllib.parse import urlsplit
 
-from fastapi import FastAPI, HTTPException
-from fastapi.responses import HTMLResponse
+from fastapi import FastAPI, HTTPException, Request, Response
+from fastapi.responses import HTMLResponse, JSONResponse
 from pydantic import BaseModel
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 from starlette.staticfiles import StaticFiles
@@ -26,12 +30,29 @@ from reshelf.presets import PRESETS, UnknownPresetError
 from reshelf.undo import UndoError, find_run, undo_run
 
 LOCAL_HOSTS = ["127.0.0.1", "localhost"]
+SAFE_METHODS = {"GET", "HEAD", "OPTIONS"}
 # Built GUI (web/ compiled by `npm run build`), shipped inside the package.
 WEB_DIR = Path(__file__).parent / "web"
 
 _GUI_MISSING = """<!doctype html><title>reshelf</title>
 <p>The reshelf GUI hasn't been built. Run <code>npm install && npm run build</code> in
 <code>web/</code>, or use the API directly (see <a href="/docs">/docs</a>).</p>"""
+
+
+def is_cross_site(request: Request) -> bool:
+    """Whether a browser sent this request on behalf of another site.
+
+    Clients outside a browser (curl, scripts, desktop shells) send neither header and
+    are allowed; the Host check already keeps the API to this machine.
+    """
+    fetch_site = request.headers.get("sec-fetch-site")
+    if fetch_site is not None:
+        return fetch_site not in ("same-origin", "none")
+    origin = request.headers.get("origin")
+    if origin is None:
+        return False
+    # Older browsers without Sec-Fetch-*: the page's origin must be this server.
+    return urlsplit(origin).netloc != request.headers.get("host", "")
 
 
 class PlanRequest(BaseModel):
@@ -51,6 +72,16 @@ def create_app(
 ) -> FastAPI:
     app = FastAPI(title="reshelf", version=__version__)
     app.add_middleware(TrustedHostMiddleware, allowed_hosts=allowed_hosts or LOCAL_HOSTS)
+
+    @app.middleware("http")
+    async def refuse_cross_site_changes(
+        request: Request, call_next: Callable[[Request], Awaitable[Response]]
+    ) -> Response:
+        if request.method not in SAFE_METHODS and is_cross_site(request):
+            return JSONResponse(
+                {"detail": "Cross-site requests can't change anything."}, status_code=403
+            )
+        return await call_next(request)
 
     def journal() -> Journal:
         # One connection per request: sync endpoints run on a thread pool and
