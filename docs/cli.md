@@ -143,7 +143,7 @@ Lists the available presets with an example of each layout.
 reshelf gui [--port PORT] [--no-browser] [--journal PATH]
 ```
 
-Starts the server on `127.0.0.1` and opens the GUI in your default browser. Needs the `api` extra (`uv tool install ".[api]"` or `pip install ".[api]"` from a checkout; see [installation](../README.md#installation)).
+Starts the server on `127.0.0.1` and opens the GUI in your default browser. Needs the `api` extra (`uv tool install "reshelf[api]"` or `pip install "reshelf[api]"`; see [installation](../README.md#installation)).
 
 | Option | Default | Description |
 |---|---|---|
@@ -158,7 +158,7 @@ If the port is busy, it exits with code 1 and suggests opening the existing addr
 reshelf serve [--host ADDRESS] [--port PORT] [--journal PATH]
 ```
 
-Starts the [HTTP API](api.md), and serves the GUI at `/`. Use this instead of `gui` when you don't want a browser opened, or want to choose the address. Needs the `api` extra (`uv tool install ".[api]"` or `pip install ".[api]"` from a checkout; see [installation](../README.md#installation)).
+Starts the [HTTP API](api.md), and serves the GUI at `/`. Use this instead of `gui` when you don't want a browser opened, or want to choose the address. Needs the `api` extra (`uv tool install "reshelf[api]"` or `pip install "reshelf[api]"`; see [installation](../README.md#installation)).
 
 | Option | Default | Description |
 |---|---|---|

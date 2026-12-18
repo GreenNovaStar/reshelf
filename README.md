@@ -29,24 +29,20 @@ Downloads/                                   Library/TV/
 
 ## Installation
 
-reshelf isn't published to a package index. Install it from a clone of this repository:
-
 ```bash
-git clone https://github.com/GreenNovaStar/reshelf.git
-cd reshelf
-uv tool install .            # adds the `reshelf` command
-uv tool install ".[api]"     # same, plus the HTTP API server
+uv tool install reshelf              # adds the `reshelf` command
+uv tool install "reshelf[api]"       # same, plus the GUI and HTTP API server
 ```
 
-With pip: `pip install .` or `pip install ".[api]"`.
+With pip: `pip install reshelf` or `pip install "reshelf[api]"`.
 
-Or run it straight from the checkout without installing: `uv sync`, then `uv run reshelf ...`.
+To run the latest code from a clone instead: `uv sync`, then `uv run reshelf ...` (see [Development](#development)).
 
-![The reshelf GUI](docs/images/gui-new-run.png)
+![The reshelf GUI](https://raw.githubusercontent.com/GreenNovaStar/reshelf/main/docs/images/gui-new-run.png)
 
 ## Quick start
 
-Prefer a GUI? Run `reshelf gui` (needs the `api` extra) and follow the screen; see [docs/gui.md](docs/gui.md). The same steps from the command line:
+Prefer a GUI? Run `reshelf gui` (needs the `api` extra) and follow the screen; see [docs/gui.md](https://github.com/GreenNovaStar/reshelf/blob/main/docs/gui.md). The same steps from the command line:
 
 **1. Preview.** Nothing changes:
 
@@ -95,13 +91,13 @@ Choose the output layout with `--preset plex` (default), `jellyfin` (also for Em
 
 | Topic | |
 |---|---|
-| [GUI](docs/gui.md) | Starting the GUI, each screen, the folder picker, troubleshooting |
-| [Patterns](docs/patterns.md) | Template and regex syntax, every field, matching rules, how text is cleaned |
-| [Presets](docs/presets.md) | Exact output layout per media server, companion files, name cleaning, conflicts |
-| [Modes, journal, and undo](docs/modes-and-undo.md) | link vs. copy vs. rename, how runs are recorded, what undo will and won't do, crash recovery |
-| [CLI reference](docs/cli.md) | Every command, option, and exit code |
-| [HTTP API](docs/api.md) | Endpoints, request/response examples, security model |
-| [Architecture](docs/architecture.md) | Code layout and data flow, for contributors |
+| [GUI](https://github.com/GreenNovaStar/reshelf/blob/main/docs/gui.md) | Starting the GUI, each screen, the folder picker, troubleshooting |
+| [Patterns](https://github.com/GreenNovaStar/reshelf/blob/main/docs/patterns.md) | Template and regex syntax, every field, matching rules, how text is cleaned |
+| [Presets](https://github.com/GreenNovaStar/reshelf/blob/main/docs/presets.md) | Exact output layout per media server, companion files, name cleaning, conflicts |
+| [Modes, journal, and undo](https://github.com/GreenNovaStar/reshelf/blob/main/docs/modes-and-undo.md) | link vs. copy vs. rename, how runs are recorded, what undo will and won't do, crash recovery |
+| [CLI reference](https://github.com/GreenNovaStar/reshelf/blob/main/docs/cli.md) | Every command, option, and exit code |
+| [HTTP API](https://github.com/GreenNovaStar/reshelf/blob/main/docs/api.md) | Endpoints, request/response examples, security model |
+| [Architecture](https://github.com/GreenNovaStar/reshelf/blob/main/docs/architecture.md) | Code layout and data flow, for contributors |
 
 ## Configuration
 
@@ -109,7 +105,7 @@ Choose the output layout with `--preset plex` (default), `jellyfin` (also for Em
 |---|---|---|
 | `--journal PATH` / `RESHELF_JOURNAL` | `~/.reshelf/journal.db` | Where runs are recorded for undo. Use the same one for `apply` and `undo`. |
 
-Everything else is set per command; see the [CLI reference](docs/cli.md).
+Everything else is set per command; see the [CLI reference](https://github.com/GreenNovaStar/reshelf/blob/main/docs/cli.md).
 
 ## GUI and HTTP API
 
@@ -118,7 +114,7 @@ reshelf gui          # start the server and open the GUI in your browser
 reshelf serve        # just the server: GUI at http://127.0.0.1:8765/, API docs at /docs
 ```
 
-Both need the `api` extra. The API has endpoints for presets, folder browsing, preview, apply, runs, and undo. It only accepts local requests and can't be called by websites you visit. See [docs/api.md](docs/api.md).
+Both need the `api` extra. The API has endpoints for presets, folder browsing, preview, apply, runs, and undo. It only accepts local requests and can't be called by websites you visit. See [docs/api.md](https://github.com/GreenNovaStar/reshelf/blob/main/docs/api.md).
 
 ## Development
 
@@ -140,8 +136,12 @@ npm run format && npm run lint && npm test
 npm run build          # writes src/reshelf/web/; commit the result
 ```
 
-See [docs/architecture.md](docs/architecture.md) for how the code is organized.
+See [docs/architecture.md](https://github.com/GreenNovaStar/reshelf/blob/main/docs/architecture.md) for how the code is organized.
+
+## Releasing
+
+See [docs/releasing.md](https://github.com/GreenNovaStar/reshelf/blob/main/docs/releasing.md).
 
 ## License
 
-[MIT](LICENSE)
+[MIT](https://github.com/GreenNovaStar/reshelf/blob/main/LICENSE)

@@ -34,4 +34,6 @@ Python CLI that renames media libraries into Plex / Jellyfin / Kodi layouts from
 - GUI (`web/`, run from that folder): `npm install`, `npm run build` (type-check and build into `src/reshelf/web/`), `npm run format`, `npm run lint`, `npm test`. Use `npm run format:check` to check formatting without changing files.
 - Keep oxlint at zero warnings, and keep `web/src/api.ts` in sync with `api.py` and docs/api.md. When adding an API route, also add it to `API_ROUTES` in `web/vite.config.ts` (the dev proxy).
 - User docs for the GUI are in docs/gui.md. Its screenshots (docs/images/) use sample data, never real paths.
+- CI (`.github/workflows/ci.yml`) runs the Python checks on Linux, macOS, and Windows, and fails if the committed GUI build is stale.
+- Add user-visible changes to `## [Unreleased]` in CHANGELOG.md. Releases go to PyPI from `v*` tags; see docs/releasing.md. The version lives in both pyproject.toml and `src/reshelf/__init__.py`.
 - The built GUI in `src/reshelf/web/` is committed. After changing anything in `web/`, run `npm run build` and commit the rebuilt files with the change.

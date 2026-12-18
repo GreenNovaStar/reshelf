@@ -7,7 +7,7 @@
 The server needs the optional `api` extra:
 
 ```bash
-uv tool install ".[api]"       # from a checkout; or pip install ".[api]"; uv sync includes it
+uv tool install "reshelf[api]"   # or pip install "reshelf[api]"; uv sync includes it
 reshelf serve                  # http://127.0.0.1:8765
 reshelf serve --port 9000 --journal ~/my-journal.db
 ```
