@@ -4,7 +4,7 @@ All notable changes to reshelf are listed here. The format follows [Keep a Chang
 
 ## [Unreleased]
 
-## [0.1.0] - 2026-12-18
+## [0.1.0] - 2026-12-17
 
 First release.
 
